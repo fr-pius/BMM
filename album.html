@@ -102,33 +102,38 @@
       position: relative; isolation: isolate; overflow: hidden;
       width: 100%; aspect-ratio: 5 / 7;
       container-type: inline-size;
-      background: #30213f;
+      background: var(--frame-bg, transparent);
       box-shadow: 0 5px 14px #0007;
     }
     .mini-card::before {
       content: ""; position: absolute; z-index: 0;
       left: 8%; top: 8%; width: 84%; height: 84%;
-      background: var(--art-bg, #30213f); pointer-events: none;
+      background: var(--frame-bg, transparent); pointer-events: none;
     }
     .art-window {
-      position: absolute; z-index: 1; left: 10%; top: 9%; width: 80%; height: 59%;
+      position: absolute; z-index: 1; left: 10%; top: 9%; width: 80%; height: 61.5%;
       display: flex; align-items: center; justify-content: center; overflow: hidden;
-      background: var(--art-bg, #30213f);
+      background: var(--frame-bg, transparent);
     }
-    .art-window img { width: 100%; height: 100%; object-fit: contain; }
+    .art-window img { width: 100%; height: 100%; object-fit: contain; object-position: center; }
     .moldura { position: absolute; z-index: 5; inset: 0; width: 100%; height: 100%; object-fit: fill; pointer-events: none; }
     .txt {
-      position: absolute; z-index: 8; display: grid; place-items: center;
-      overflow: hidden; overflow-wrap: anywhere; white-space: pre-wrap;
+      position: absolute; z-index: 8; overflow: hidden; overflow-wrap: normal;
+      padding: 0.20cqw 0.35cqw;
       color: #fff1c9; text-shadow: 0 1px 3px #000;
-      line-height: 1.1; text-align: center; pointer-events: none;
+      line-height: 1.1; display: grid; place-items: center;
+      text-align: center; white-space: pre-wrap; pointer-events: none;
     }
     .number { left:8%;top:4%;width:22%;height:3.5%;font-size:3.2cqw;font-weight:800; }
-    .kind { left:62%;top:4%;width:30%;height:3.5%;font-size:2.6cqw;font-weight:800;text-transform:uppercase; }
+    .receipt-date { left:62%;top:4%;width:30%;height:3.5%;font-size:2.6cqw;font-weight:750; }
     .title { left:20%;top:70.5%;width:60%;height:5%;font-size:4cqw;font-weight:800; }
-    .description { left:17%;top:77%;width:66%;height:10%;padding:1%;font-size:2.65cqw; }
-    .date { left:10%;top:90%;width:42%;height:3%;font-size:2.1cqw; }
-    .child { left:53%;top:90%;width:37%;height:3%;font-size:2.1cqw;font-weight:750; }
+    .description { left:17%;top:77%;width:66%;height:6%;font-size:2.65cqw; }
+    .brief-description {
+      left:17%;top:84%;width:66%;height:5%;
+      font-family: Georgia, 'Times New Roman', serif;
+      font-size:2.15cqw;font-style:italic;font-weight:500;
+    }
+    .child { left:20%;top:92%;width:60%;height:3%;font-size:2.1cqw;font-weight:750; }
     .nome-card {
       margin: 9px 2px 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
       color: #f6e6c5; font-size: .9rem; font-weight: 650; text-align: center;
@@ -277,22 +282,116 @@
       }
 
       function aplicarGeometria(el, g) {
-        if (!g || typeof g !== 'object') return;
-        const valores = ['x','y','w','h','font'].map(k => Number(g[k]));
-        if (!valores.every(Number.isFinite)) return;
-        const [x,y,w,h,font] = valores;
-        if (x < 0 || y < 0 || w <= 0 || h <= 0 || x >= 100 || y >= 100) return;
+        if (!g || typeof g !== 'object') return false;
+        const valores = ['x','y','w','h'].map(k => Number(g[k]));
+        if (!valores.every(Number.isFinite)) return false;
+        const [x,y,w,h] = valores;
+        if (x < 0 || y < 0 || w <= 0 || h <= 0 || x >= 100 || y >= 100 || w > 100 || h > 100) return false;
         el.style.left = x + '%';
         el.style.top = y + '%';
         el.style.width = w + '%';
         el.style.height = h + '%';
-        el.style.fontSize = Math.max(.8, Math.min(12, font)) + 'cqw';
+        return true;
+      }
+
+      function ajustarTipografia(el, card) {
+        if (!el || !card || !card.clientWidth) return;
+        const rect = el.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+
+        const style = getComputedStyle(el);
+        const boxWidth = Math.max(1, rect.width);
+        const boxHeight = Math.max(1, rect.height);
+        const probe = document.createElement('div');
+        Object.assign(probe.style, {
+          position: 'fixed', left: '-10000px', top: '0',
+          width: boxWidth + 'px', height: 'auto',
+          minWidth: '0', maxWidth: 'none', boxSizing: 'border-box',
+          margin: '0', border: '0', display: 'block', overflow: 'visible',
+          textAlign: 'center', whiteSpace: 'pre-wrap', overflowWrap: 'normal',
+          wordBreak: 'normal', hyphens: 'none',
+          fontFamily: style.fontFamily, fontWeight: style.fontWeight,
+          fontStyle: style.fontStyle, letterSpacing: style.letterSpacing,
+          textTransform: style.textTransform, lineHeight: '1.1', padding: '0'
+        });
+        probe.textContent = el.textContent;
+        document.body.appendChild(probe);
+
+        let low = 1;
+        let high = Math.max(1, 12 / 100 * card.clientWidth);
+        let best = 1;
+        for (let i = 0; i < 24; i++) {
+          const mid = (low + high) / 2;
+          probe.style.fontSize = mid + 'px';
+          probe.style.padding = (card.clientWidth * 0.002) + 'px ' +
+            (card.clientWidth * 0.0035) + 'px';
+          const measured = probe.getBoundingClientRect();
+          if (measured.height <= boxHeight + 0.25 && probe.scrollWidth <= boxWidth + 0.25) {
+            best = mid;
+            low = mid;
+          } else {
+            high = mid;
+          }
+        }
+        probe.remove();
+        el.style.fontSize = (best * 0.97 / card.clientWidth * 100) + 'cqw';
+      }
+
+      function ajustarTodasAsFontes(card) {
+        requestAnimationFrame(() => {
+          card.querySelectorAll('.txt').forEach(el => ajustarTipografia(el, card));
+        });
+      }
+
+      function obterCorExterna(moldura, card) {
+        if (!moldura) {
+          card.style.setProperty('--frame-bg', 'transparent');
+          return;
+        }
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = () => {
+          try {
+            const canvas = document.createElement('canvas');
+            canvas.width = 500;
+            canvas.height = 700;
+            const ctx = canvas.getContext('2d', { willReadFrequently: true });
+            ctx.drawImage(img, 0, 0, 500, 700);
+            const bands = [
+              [0, 0, 1, 0.08], [0, 0.92, 1, 0.08],
+              [0, 0.08, 0.08, 0.84], [0.92, 0.08, 0.08, 0.84]
+            ];
+            const samples = [];
+            for (const [rx, ry, rw, rh] of bands) {
+              const x = Math.max(0, Math.floor(rx * 500));
+              const y = Math.max(0, Math.floor(ry * 700));
+              const w = Math.max(1, Math.floor(rw * 500));
+              const h = Math.max(1, Math.floor(rh * 700));
+              const pixels = ctx.getImageData(x, y, w, h).data;
+              for (let i = 0; i < pixels.length; i += 4) {
+                if (pixels[i + 3] >= 180) samples.push([pixels[i], pixels[i + 1], pixels[i + 2]]);
+              }
+            }
+            if (!samples.length) return;
+            const median = values => {
+              values.sort((a,b) => a-b);
+              const m = Math.floor(values.length / 2);
+              return values.length % 2 ? values[m] : Math.round((values[m-1] + values[m]) / 2);
+            };
+            const rgb = [0,1,2].map(c => median(samples.map(p => p[c])));
+            card.style.setProperty('--frame-bg', '#' + rgb.map(v => v.toString(16).padStart(2,'0')).join(''));
+          } catch (_) {
+            card.style.setProperty('--frame-bg', 'transparent');
+          }
+        };
+        img.onerror = () => card.style.setProperty('--frame-bg', 'transparent');
+        img.src = moldura;
       }
 
       function montarCarta(layout, nome, ampliada = false) {
         const card = elemento('div', ampliada ? 'modal-card' : 'mini-card');
         if (ampliada) card.id = 'modalCard';
-        card.style.setProperty('--art-bg', layout.artBg || '#30213f');
+        card.style.setProperty('--frame-bg', 'transparent');
 
         const janela = elemento('div', 'art-window');
         if (layout.artData) {
@@ -306,15 +405,21 @@
         const campos = layout.fields || {};
         const textos = [
           ['vNumber','number','number'],
-          ['vKind','kind','kind'],
+          ['vDate','date','receipt-date'],
           ['vTitle','title','title'],
           ['vDescription','description','description'],
-          ['vDate','date','date'],
+          ['vBriefDescription','briefDescription','brief-description'],
           ['vChild','child','child']
         ];
         for (const [id, field, classe] of textos) {
-          const el = elemento('div', 'txt ' + classe, campos[field] || '');
-          aplicarGeometria(el, layout.boxes?.[id] || layout.boxes?.[field]);
+          let value = campos[field];
+          if (field === 'briefDescription' && value === undefined) value = 'Breve descrição.';
+          const el = elemento('div', 'txt ' + classe, value || '');
+          const saved = layout.boxes?.[id] || layout.boxes?.[field];
+          // Em arranjos antigos, a caixa de data ficava no rodapé; o M9 atual
+          // a reposiciona no alto à direita, portanto não reaproveitamos essa posição.
+          const geometryIsLegacyDate = id === 'vDate' && Number(layout.version || 1) < 2;
+          if (!geometryIsLegacyDate) aplicarGeometria(el, saved);
           card.appendChild(el);
         }
 
@@ -324,7 +429,9 @@
           frame.alt = '';
           frame.src = molduraSrc;
           card.appendChild(frame);
+          obterCorExterna(molduraSrc, card);
         }
+        ajustarTodasAsFontes(card);
         return card;
       }
 
