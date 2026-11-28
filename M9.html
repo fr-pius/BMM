@@ -297,7 +297,7 @@
     }
 
     .txt.selected .handle {
-      display: block;
+      display: none;
     }
 
     .number {
@@ -1225,8 +1225,8 @@
       function resetTextBoxGeometry() {
         document.querySelectorAll('.txt').forEach(el => {
           ['left', 'top', 'width', 'height', 'right', 'bottom',
-           'font-size', 'text-align', 'display', 'visibility', 'opacity',
-           'transform'].forEach(property => el.style.removeProperty(property));
+           'font-size', 'text-align', 'display', 'visibility', 'opacity']
+            .forEach(property => el.style.removeProperty(property));
         });
       }
 
