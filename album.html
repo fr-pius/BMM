@@ -393,7 +393,10 @@
       function montarCarta(layout, nome, ampliada = false) {
         const card = elemento('div', ampliada ? 'modal-card' : 'mini-card');
         if (ampliada) card.id = 'modalCard';
-        card.style.setProperty('--frame-bg', 'transparent');
+        // O M9 grava a cor escolhida/detectada em artBg. Ela é a fonte
+        // correta para reproduzir o fundo, não uma amostragem aproximada da moldura.
+        const corSalva = typeof layout.artBg === 'string' ? layout.artBg.trim() : '';
+        card.style.setProperty('--frame-bg', /^#[0-9a-f]{3,8}$/i.test(corSalva) ? corSalva : 'transparent');
 
         const janela = elemento('div', 'art-window');
         if (layout.artData) {
@@ -405,6 +408,8 @@
         card.appendChild(janela);
 
         const campos = layout.fields || {};
+        const valorData = campos.date ?? campos.receiptDate ?? campos.receivedDate ??
+          layout.date ?? layout.receiptDate ?? layout.receivedDate ?? '';
         const textos = [
           ['vNumber','number','number'],
           ['vDate','date','receipt-date'],
@@ -414,7 +419,7 @@
           ['vChild','child','child']
         ];
         for (const [id, field, classe] of textos) {
-          let value = campos[field];
+          let value = field === 'date' ? valorData : campos[field];
           if (field === 'briefDescription' && value === undefined) value = 'Breve descrição.';
           const el = elemento('div', 'txt ' + classe, value || '');
           const saved = layout.boxes?.[id] || layout.boxes?.[field];
@@ -431,7 +436,9 @@
           frame.alt = '';
           frame.src = molduraSrc;
           card.appendChild(frame);
-          obterCorExterna(molduraSrc, card);
+          // Só tenta estimar a cor da moldura quando o layout não possui
+          // uma cor artBg salva pelo M9.
+          if (!/^#[0-9a-f]{3,8}$/i.test(corSalva)) obterCorExterna(molduraSrc, card);
         }
         ajustarTodasAsFontes(card);
         return card;
