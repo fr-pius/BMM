@@ -124,16 +124,17 @@
       line-height: 1.1; display: grid; place-items: center;
       text-align: center; white-space: pre-wrap; pointer-events: none;
     }
-    .number { left:8%;top:4%;width:22%;height:3.5%;font-size:3.2cqw;font-weight:800; }
-    .receipt-date { left:62%;top:4%;width:30%;height:3.5%;font-size:2.6cqw;font-weight:750; }
-    .title { left:20%;top:70.5%;width:60%;height:5%;font-size:4cqw;font-weight:800; }
-    .description { left:17%;top:77%;width:66%;height:6%;font-size:2.65cqw; }
+    /* Cada caixa tem centro fixo no modelo; posições salvas no editor são ignoradas. */
+    .number { left:19%;top:5.75%;transform:translate(-50%,-50%);width:22%;height:3.5%;font-size:3.2cqw;font-weight:800; }
+    .receipt-date { left:77%;top:5.75%;transform:translate(-50%,-50%);width:30%;height:3.5%;font-size:2.6cqw;font-weight:750; }
+    .title { left:50%;top:73%;transform:translate(-50%,-50%);width:60%;height:5%;font-size:4cqw;font-weight:800; }
+    .description { left:50%;top:80%;transform:translate(-50%,-50%);width:66%;height:6%;font-size:2.65cqw; }
     .brief-description {
-      left:17%;top:84%;width:66%;height:5%;
+      left:50%;top:86.5%;transform:translate(-50%,-50%);width:66%;height:5%;
       font-family: Georgia, 'Times New Roman', serif;
       font-size:2.15cqw;font-style:italic;font-weight:500;
     }
-    .child { left:20%;top:92%;width:60%;height:3%;font-size:2.1cqw;font-weight:750; }
+    .child { left:50%;top:93.5%;transform:translate(-50%,-50%);width:60%;height:3%;font-size:2.1cqw;font-weight:750; }
     .nome-card {
       margin: 9px 2px 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
       color: #f6e6c5; font-size: .9rem; font-weight: 650; text-align: center;
@@ -281,18 +282,6 @@
         return el;
       }
 
-      function aplicarGeometria(el, g) {
-        if (!g || typeof g !== 'object') return false;
-        const valores = ['x','y','w','h'].map(k => Number(g[k]));
-        if (!valores.every(Number.isFinite)) return false;
-        const [x,y,w,h] = valores;
-        if (x < 0 || y < 0 || w <= 0 || h <= 0 || x >= 100 || y >= 100 || w > 100 || h > 100) return false;
-        el.style.left = x + '%';
-        el.style.top = y + '%';
-        el.style.width = w + '%';
-        el.style.height = h + '%';
-        return true;
-      }
 
       function ajustarTipografia(el, card) {
         if (!el || !card || !card.clientWidth) return;
@@ -422,11 +411,8 @@
           let value = field === 'date' ? valorData : campos[field];
           if (field === 'briefDescription' && value === undefined) value = 'Breve descrição.';
           const el = elemento('div', 'txt ' + classe, value || '');
-          const saved = layout.boxes?.[id] || layout.boxes?.[field];
-          // Em arranjos antigos, a caixa de data ficava no rodapé; o M9 atual
-          // a reposiciona no alto à direita, portanto não reaproveitamos essa posição.
-          const geometryIsLegacyDate = id === 'vDate' && Number(layout.version || 1) < 2;
-          if (!geometryIsLegacyDate) aplicarGeometria(el, saved);
+          // O álbum usa sempre as coordenadas fixas do modelo visual.
+          // Geometrias/arranjos gravados no editor não alteram a posição das caixas.
           card.appendChild(el);
         }
 
