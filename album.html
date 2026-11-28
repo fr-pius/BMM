@@ -165,7 +165,7 @@
       container-type: inline-size; background: #30213f;
       box-shadow: 0 18px 60px #000b;
     }
-    .modal-card .art-window { left:10%;top:9%;width:80%;height:59%; }
+    .modal-card .art-window { left:10%;top:9%;width:80%;height:61.5%; }
     .fechar { align-self: flex-end; border-color: #82704d; background: #292d40; }
     #modalNome { color: #f4dfb1; text-align: center; }
     @media (max-width: 760px) {
@@ -349,7 +349,9 @@
           return;
         }
         const img = new Image();
-        img.crossOrigin = 'anonymous';
+        if (!moldura.startsWith('data:') && !moldura.startsWith('blob:')) {
+          img.crossOrigin = 'anonymous';
+        }
         img.onload = () => {
           try {
             const canvas = document.createElement('canvas');
