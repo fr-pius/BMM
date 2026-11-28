@@ -274,9 +274,8 @@
       place-items: center;
       text-align: center;
       white-space: pre-wrap;
-      cursor: move;
-      user-select: none;
-      touch-action: none;
+      cursor: pointer;
+      user-select: text;
       border: 1px dashed transparent;
     }
 
@@ -294,8 +293,7 @@
       height: 12px;
       background: #79d6ff;
       border: 1px solid #10202b;
-      cursor: nwse-resize;
-      touch-action: none;
+      display: none;
     }
 
     .txt.selected .handle {
@@ -303,8 +301,9 @@
     }
 
     .number {
-      left: 8%;
-      top: 4%;
+      left: 19%;
+      top: 5.75%;
+      transform: translate(-50%, -50%);
       width: 22%;
       height: 3.5%;
       font-size: 3.2cqw;
@@ -312,8 +311,9 @@
     }
 
     .receipt-date {
-      left: 62%;
-      top: 4%;
+      left: 77%;
+      top: 5.75%;
+      transform: translate(-50%, -50%);
       width: 30%;
       height: 3.5%;
       font-size: 2.6cqw;
@@ -321,8 +321,9 @@
     }
 
     .title {
-      left: 20%;
-      top: 70.5%;
+      left: 50%;
+      top: 73%;
+      transform: translate(-50%, -50%);
       width: 60%;
       height: 5%;
       font-size: 4cqw;
@@ -330,16 +331,18 @@
     }
 
     .description {
-      left: 17%;
-      top: 77%;
+      left: 50%;
+      top: 80%;
+      transform: translate(-50%, -50%);
       width: 66%;
       height: 6%;
       font-size: 2.65cqw;
     }
 
     .brief-description {
-      left: 17%;
-      top: 84%;
+      left: 50%;
+      top: 86.5%;
+      transform: translate(-50%, -50%);
       width: 66%;
       height: 5%;
       font-family: Georgia, 'Times New Roman', serif;
@@ -349,8 +352,9 @@
     }
 
     .child {
-      left: 20%;
-      top: 92%;
+      left: 50%;
+      top: 93.5%;
+      transform: translate(-50%, -50%);
       width: 60%;
       height: 3%;
       font-size: 2.1cqw;
@@ -500,8 +504,8 @@
       <h1>Editor de cartas — M9</h1>
       <p class="hint">
         Edite os campos e, na pré-visualização, clique em uma caixa de texto
-        para selecioná-la. Arraste para mover; use o pequeno quadrado azul
-        para redimensionar.
+        para selecioná-la. O centro de cada caixa é fixo; ajuste somente sua
+        largura e altura no painel inferior.
       </p>
 
       <h2>Dimensão e moldura</h2>
@@ -552,7 +556,7 @@
     </section>
 
     <section class="preview-area">
-      <div class="preview-title">Pré-visualização — clique numa caixa para selecioná-la</div>
+      <div class="preview-title">Pré-visualização — centros fixos; selecione uma caixa para ajustar seu tamanho</div>
       <button id="refreshCard" class="refresh-card" type="button">↻ Atualizar carta</button>
       <div class="stage">
         <div class="card" id="card">
@@ -648,14 +652,6 @@
         <strong id="selectedLabel">Nenhuma caixa selecionada</strong>
         <div class="pair">
           <div>
-            <label for="posX">X (%)</label>
-            <input id="posX" type="number" min="0" max="100" step="0.5" disabled>
-          </div>
-          <div>
-            <label for="posY">Y (%)</label>
-            <input id="posY" type="number" min="0" max="100" step="0.5" disabled>
-          </div>
-          <div>
             <label for="boxW">Largura (%)</label>
             <input id="boxW" type="number" min="2" max="100" step="0.5" disabled>
           </div>
@@ -671,14 +667,13 @@
           <button id="resetBox">Restaurar caixa</button>
         </div>
         <p class="hint">
-          Também pode editar X, Y, largura e altura numericamente.
-          As medidas são percentuais da carta, para manter as proporções ao mudar seu tamanho.
+          O centro da caixa é fixo no modelo. Somente largura e altura podem ser alteradas.
+          As medidas são percentuais da carta e mantêm as proporções ao mudar seu tamanho.
         </p>
       </div>
       <p class="editor-help">
-        Dica: selecione a caixa de texto; arraste-a para mover. Arraste o
-        quadrado azul no canto inferior direito para redimensionar. A moldura
-        permanece fixa e não é selecionável.
+        Dica: selecione uma caixa de texto e ajuste sua largura e altura nos controles.
+        O centro de cada caixa permanece fixo no espaço reservado pelo modelo.
       </p>
     </section>
   </main>
@@ -696,17 +691,16 @@
       const autoArtBg = $('autoArtBg');
 
       let selected = null;
-      let drag = null;
       let frameData = '';
       let artData = '';
 
       const defaults = {
-        vNumber: { x: 8, y: 4, w: 22, h: 3.5, align: 'center' },
-        vTitle: { x: 20, y: 70.5, w: 60, h: 5, align: 'center' },
-        vDescription: { x: 17, y: 77, w: 66, h: 6, align: 'center' },
-        vBriefDescription: { x: 17, y: 84, w: 66, h: 5, align: 'center' },
-        vDate: { x: 62, y: 4, w: 30, h: 3.5, align: 'center' },
-        vChild: { x: 20, y: 92, w: 60, h: 3, align: 'center' }
+        vNumber: { x: 19, y: 5.75, w: 22, h: 3.5, align: 'center' },
+        vTitle: { x: 50, y: 73, w: 60, h: 5, align: 'center' },
+        vDescription: { x: 50, y: 80, w: 66, h: 6, align: 'center' },
+        vBriefDescription: { x: 50, y: 86.5, w: 66, h: 5, align: 'center' },
+        vDate: { x: 77, y: 5.75, w: 30, h: 3.5, align: 'center' },
+        vChild: { x: 50, y: 93.5, w: 60, h: 3, align: 'center' }
       };
 
       const labelNames = {
@@ -959,19 +953,21 @@
         const s = getComputedStyle(el);
         const num = v => parseFloat(v) || 0;
         return {
-          x: num(s.left) / card.clientWidth * 100,
-          y: num(s.top) / card.clientHeight * 100,
+          x: defaults[el.id].x,
+          y: defaults[el.id].y,
           w: el.offsetWidth / card.clientWidth * 100,
           h: el.offsetHeight / card.clientHeight * 100,
-          align: 'center' 
+          align: 'center'
         };
       }
 
       const MAX_AUTO_FONT_CQW = 12;
 
       function applyGeom(el, g) {
-        el.style.left = g.x + '%';
-        el.style.top = g.y + '%';
+        const fixed = defaults[el.id];
+        el.style.left = fixed.x + '%';
+        el.style.top = fixed.y + '%';
+        el.style.transform = 'translate(-50%, -50%)';
         el.style.width = g.w + '%';
         el.style.height = g.h + '%';
         el.style.right = 'auto';
@@ -1071,13 +1067,10 @@
           ? 'Caixa selecionada: ' + labelNames[selected.id]
           : 'Nenhuma caixa selecionada';
 
-        ['posX', 'posY', 'boxW', 'boxH']
-          .forEach(id => $(id).disabled = !on);
+        ['boxW', 'boxH'].forEach(id => $(id).disabled = !on);
 
         if (on) {
           const g = geometry(selected);
-          $('posX').value = g.x.toFixed(1);
-          $('posY').value = g.y.toFixed(1);
           $('boxW').value = g.w.toFixed(1);
           $('boxH').value = g.h.toFixed(1);
         }
@@ -1087,10 +1080,10 @@
         if (!selected) return;
 
         const g = geometry(selected);
-        g.x = clamp(+$('posX').value, 0, 100 - g.w);
-        g.y = clamp(+$('posY').value, 0, 100 - g.h);
-        g.w = clamp(+$('boxW').value, 2, 100 - g.x);
-        g.h = clamp(+$('boxH').value, 1, 100 - g.y);
+        g.w = clamp(+$('boxW').value, 2, 100);
+        g.h = clamp(+$('boxH').value, 1, 100);
+        g.x = defaults[selected.id].x;
+        g.y = defaults[selected.id].y;
         g.align = 'center';
 
         applyGeom(selected, g);
@@ -1101,48 +1094,12 @@
         return Math.min(max, Math.max(min, Number.isFinite(n) ? n : min));
       }
 
-      function pointerDown(e) {
+      card.addEventListener('click', e => {
         const el = e.target.closest('.txt');
-        if (!el) return;
-
-        choose(el);
-        const resize = e.target.classList.contains('handle');
-        drag = {
-          el,
-          resize,
-          startX: e.clientX,
-          startY: e.clientY,
-          rect: geometry(el),
-          cardRect: card.getBoundingClientRect()
-        };
-        e.preventDefault();
-      }
-
-      card.addEventListener('pointerdown', pointerDown);
-
-      window.addEventListener('pointermove', e => {
-        if (!drag) return;
-
-        const dx = (e.clientX - drag.startX) / drag.cardRect.width * 100;
-        const dy = (e.clientY - drag.startY) / drag.cardRect.height * 100;
-        const g = { ...drag.rect };
-
-        if (drag.resize) {
-          g.w = clamp(g.w + dx, 2, 100 - g.x);
-          g.h = clamp(g.h + dy, 1, 100 - g.y);
-        } else {
-          g.x = clamp(g.x + dx, 0, 100 - g.w);
-          g.y = clamp(g.y + dy, 0, 100 - g.h);
-        }
-
-        applyGeom(drag.el, g);
-        choose(drag.el);
+        if (el) choose(el);
       });
 
-      window.addEventListener('pointerup', () => drag = null);
-
-      ['posX', 'posY', 'boxW', 'boxH']
-        .forEach(id => $(id).addEventListener('input', updateSelected));
+      ['boxW', 'boxH'].forEach(id => $(id).addEventListener('input', updateSelected));
 
       $('deselect').onclick = () => choose(null);
 
@@ -1208,7 +1165,7 @@
 
         return {
           format: 'BMM-card-layout',
-          version: 2,
+          version: 3,
           name: val('layoutName'),
           cardSize: val('cardSize'),
           artBg: val('artBg'),
@@ -1281,8 +1238,11 @@
           const cap = field ? field[0].toUpperCase() + field.slice(1) : '';
           const saved = boxes[el.id] || (field && boxes[field]) ||
             (cap && boxes['v' + cap]);
-          const geometry = normalizeSavedGeometry(saved);
-          if (geometry) applyGeom(el, geometry);
+          const savedGeometry = normalizeSavedGeometry(saved);
+          if (savedGeometry) {
+            // Migração: aproveita apenas largura e altura antigas; o centro agora é fixo.
+            applyGeom(el, { ...defaults[el.id], w: savedGeometry.w, h: savedGeometry.h });
+          }
         });
       }
 
