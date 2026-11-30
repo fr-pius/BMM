@@ -106,6 +106,7 @@ function updateSelection(){
     if(end&&end.page===v.num)addMarker(v.markers,end.y,"end","FIM");
   });
   $("export").disabled=!pdf||(operation==="keep"?!validRange():false);
+  $("exportBooklet").disabled=!pdf||(operation==="keep"?!validRange():false);
   const list=$("exclusionList");list.innerHTML="";
   exclusions.forEach((x,i)=>{const item=document.createElement("div");item.className="pill";item.innerHTML=`Exclusão ${i+1}: <b>pág. ${x.a.page} a ${x.b.page}</b> `;const del=document.createElement("button");del.textContent="Remover";del.style.marginLeft="8px";del.addEventListener("click",()=>{exclusions.splice(i,1);updateSelection();});item.appendChild(del);list.appendChild(item);});
   if(operation==="exclude"&&!exclusions.length)list.textContent="Nenhum trecho marcado para exclusão.";
