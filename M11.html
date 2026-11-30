@@ -7,6 +7,7 @@
 <style>
 :root{color-scheme:light;--bg:#f4f6f5;--panel:#fff;--ink:#18221d;--muted:#64736b;--line:#d9e1dc;--accent:#18794e;--accent2:#dff3e8;--danger:#a33b32}
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
 header{background:#173d2c;color:#fff;padding:22px max(18px,calc((100% - 1120px)/2))}
 header h1{margin:0;font-size:1.55rem} header p{margin:5px 0 0;color:#d7e8de}
@@ -72,8 +73,8 @@ footer{color:var(--muted);font-size:.83rem;text-align:center;padding:8px}
       <input id="customRanges" type="text" placeholder="1-24, 81-123" style="display:block;width:100%;margin-top:5px;padding:10px;border:1px solid var(--line);border-radius:8px;font:inherit;color:var(--ink)">
     </label>
     <button id="useRanges" disabled>Usar somente estas páginas</button>
+    <p class="help" style="width:100%">Informe páginas individuais (5) ou intervalos (1-24), separados por vírgulas. A ordem digitada será respeitada.</p>
   </div>
-  <p class="help">Informe páginas individuais (5) ou intervalos (1-24), separados por vírgulas. A ordem digitada será respeitada.</p>
   <div id="fileStatus" class="status">Abra um arquivo PDF para começar. O arquivo será processado localmente no seu navegador.</div>
   <div class="selection">
     <div class="pill">Início: <b id="startLabel">primeira página</b></div>
