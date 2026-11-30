@@ -1568,29 +1568,13 @@
         wrap.className = 'print-card';
         const clone = card.cloneNode(true);
         clone.removeAttribute('id');
-        const sourceCardRect = card.getBoundingClientRect();
+
+        // A exportação deve ser uma cópia fiel da pré-visualização.
+        // Não recalcula centros, posições nem dimensões: conserva os estilos
+        // e as medidas que já estão aplicados no cartão visível.
         clone.querySelectorAll('.txt').forEach(el => {
-          const source = card.querySelector('#' + CSS.escape(el.id));
-          const fixed = defaults[el.id];
           el.classList.remove('selected');
           el.querySelectorAll('.handle').forEach(handle => handle.remove());
-
-          // Reaplica explicitamente a geometria do modelo no clone de impressão.
-          // O centro vem das coordenadas fixas; largura e altura vêm do editor.
-          if (source && fixed && sourceCardRect.width && sourceCardRect.height) {
-            const sourceRect = source.getBoundingClientRect();
-            const width = sourceRect.width / sourceCardRect.width * 100;
-            const height = sourceRect.height / sourceCardRect.height * 100;
-            el.style.setProperty('position', 'absolute', 'important');
-            el.style.setProperty('left', fixed.x + '%', 'important');
-            el.style.setProperty('top', fixed.y + '%', 'important');
-            el.style.setProperty('right', 'auto', 'important');
-            el.style.setProperty('bottom', 'auto', 'important');
-            el.style.setProperty('transform', 'translate(-50%, -50%)', 'important');
-            el.style.setProperty('width', width + '%', 'important');
-            el.style.setProperty('height', height + '%', 'important');
-          }
-
           el.style.setProperty('border-color', 'transparent', 'important');
           el.style.setProperty('background', 'transparent', 'important');
         });
