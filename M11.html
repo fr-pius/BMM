@@ -59,6 +59,13 @@ footer{color:var(--muted);font-size:.83rem;text-align:center;padding:8px}
     <button id="export" class="primary" disabled>Gerar novo PDF</button>
     <button id="exportBooklet" disabled>Gerar livreto</button>
   </div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-top:12px;width:100%">
+    <label style="flex:1;min-width:230px;font-size:.9rem;color:var(--muted)">Selecionar páginas ou intervalos (ex.: 1-24, 81-123)
+      <input id="customRanges" type="text" placeholder="1-24, 81-123" style="display:block;width:100%;margin-top:5px;padding:10px;border:1px solid var(--line);border-radius:8px;font:inherit;color:var(--ink)">
+    </label>
+    <button id="useRanges" disabled>Usar somente estas páginas</button>
+  </div>
+  <p class="help">Informe páginas individuais (5) ou intervalos (1-24), separados por vírgulas. A ordem digitada será respeitada.</p>
   <div id="fileStatus" class="status">Abra um arquivo PDF para começar. O arquivo será processado localmente no seu navegador.</div>
   <div class="selection">
     <div class="pill">Início: <b id="startLabel">primeira página</b></div>
@@ -86,7 +93,7 @@ footer{color:var(--muted);font-size:.83rem;text-align:center;padding:8px}
 const $ = id => document.getElementById(id);
 const fileInput=$("file"), pagesEl=$("pages"), statusEl=$("fileStatus"), workStatus=$("workStatus");
 let pdf=null, fileName="documento", pageViews=[], mode=null;
-let start={page:1,y:0}, end=null, operation="keep", exclusions=[];
+let start={page:1,y:0}, end=null, operation="keep", exclusions=[], customRanges=[];
 const A4W=210, A4H=297, MARGIN=10, CONTENT_W=A4W-2*MARGIN, CONTENT_H=A4H-2*MARGIN;
 if(window.pdfjsLib){pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";}
 function setProgress(p,show=true){$("progress").style.display=show?"block":"none";$("progressBar").style.width=Math.max(0,Math.min(100,p))+"%";}
@@ -94,6 +101,7 @@ function updateSelection(){
   $("modeKeep").classList.toggle("active",operation==="keep");
   $("modeExclude").classList.toggle("active",operation==="exclude");
   $("addExclusion").disabled=!pdf||operation!=="exclude"||!validRange();
+  $("useRanges").disabled=!pdf||!$("customRanges").value.trim();
   $("startLabel").textContent=start?`pág. ${start.page} · ${Math.round(start.y*100)}%`:"não definido";
   $("endLabel").textContent=end?`pág. ${end.page} · ${Math.round(end.y*100)}%`:"última página";
   document.querySelectorAll(".page-card").forEach(card=>{
@@ -105,11 +113,13 @@ function updateSelection(){
     if(start&&start.page===v.num)addMarker(v.markers,start.y,"start","INÍCIO");
     if(end&&end.page===v.num)addMarker(v.markers,end.y,"end","FIM");
   });
-  $("export").disabled=!pdf||(operation==="keep"?!validRange():false);
-  $("exportBooklet").disabled=!pdf||(operation==="keep"?!validRange():false);
+  const canExport=!!pdf&&(operation==="ranges"?customRanges.length>0:operation==="keep"?!validRange():true);
+  $("export").disabled=!canExport;
+  $("exportBooklet").disabled=!canExport;
   const list=$("exclusionList");list.innerHTML="";
   exclusions.forEach((x,i)=>{const item=document.createElement("div");item.className="pill";item.innerHTML=`Exclusão ${i+1}: <b>pág. ${x.a.page} a ${x.b.page}</b> `;const del=document.createElement("button");del.textContent="Remover";del.style.marginLeft="8px";del.addEventListener("click",()=>{exclusions.splice(i,1);updateSelection();});item.appendChild(del);list.appendChild(item);});
   if(operation==="exclude"&&!exclusions.length)list.textContent="Nenhum trecho marcado para exclusão.";
+  if(operation==="ranges"&&customRanges.length)list.textContent="Seleção direta: "+customRanges.map(r=>r.first===r.last?r.first:`${r.first}-${r.last}`).join(", ");
 }
 function addMarker(parent,y,cls,label){
  const line=document.createElement("div");line.className="marker "+cls;line.style.top=(y*100)+"%";
@@ -169,6 +179,22 @@ function setMode(m){
  mode=m;$("startMode").classList.toggle("active",m==="start");$("endMode").classList.toggle("active",m==="end");
  $("instruction").textContent=m==="start"?"Toque na página e na altura em que o trecho deve começar.":"Toque na página e na altura em que o trecho deve terminar.";
 }
+$("useRanges").addEventListener("click",()=>{
+ try{
+  const raw=$("customRanges").value.trim();
+  if(!raw)throw new Error("Digite ao menos uma página ou intervalo.");
+  const parsed=raw.split(",").map(part=>{
+   const m=part.trim().match(/^(\d+)\s*(?:-\s*(\d+)\s*)?$/);
+   if(!m)throw new Error("Intervalo inválido: "+part.trim()+". Use, por exemplo, 1-24, 81-123.");
+   const first=Number(m[1]),last=m[2]?Number(m[2]):first;
+   if(first<1||last<first||last>pdf.numPages)throw new Error("O intervalo "+part.trim()+" está fora das páginas do documento (1-"+pdf.numPages+").");
+   return {first,last};
+  });
+  customRanges=parsed;operation="ranges";exclusions=[];setMode(null);updateSelection();
+  workStatus.textContent="Foram selecionadas "+customRanges.reduce((sum,r)=>sum+r.last-r.first+1,0)+" página(s), na ordem informada.";
+ }catch(err){workStatus.textContent=err.message;}
+});
+$("customRanges").addEventListener("input",()=>{if(operation==="ranges"){customRanges=[];operation="keep";}updateSelection();});
 $("modeKeep").addEventListener("click",()=>{operation="keep";exclusions=[];setMode(null);updateSelection();});
 $("modeExclude").addEventListener("click",()=>{operation="exclude";start=null;end=null;setMode("start");updateSelection();});
 $("addExclusion").addEventListener("click",()=>{if(!validRange())return;exclusions.push({a:{...start},b:{...end}});start=null;end=null;setMode("start");updateSelection();});
@@ -227,8 +253,12 @@ async function generatePdf(booklet=false){
   const out=new jsPDF({orientation:"portrait",unit:"mm",format:"a4",compress:true});
   let currentY=MARGIN;
   const cuts=operation==="exclude"?exclusions.slice().sort((x,y)=>x.a.page-y.a.page||x.a.y-y.a.y):[];
-  const firstPage=operation==="keep"?start.page:1,lastPage=operation==="keep"?end.page:pdf.numPages;
-  for(let n=firstPage;n<=lastPage;n++){
+  const rangesToProcess=operation==="ranges"?customRanges.map(r=>({first:r.first,last:r.last,a:{page:r.first,y:0},b:{page:r.last,y:1}})):[{first:operation==="keep"?start.page:1,last:operation==="keep"?end.page:pdf.numPages,a:start,b:end}];
+  const totalPages=rangesToProcess.reduce((sum,r)=>sum+r.last-r.first+1,0);
+  let processedPages=0;
+  for(const selectedRange of rangesToProcess){
+   const firstPage=selectedRange.first,lastPage=selectedRange.last;
+   for(let n=firstPage;n<=lastPage;n++){
    workStatus.textContent=`Processando página ${n} de ${lastPage}…`;
    const page=pageViews[n-1].page;
    const base=page.getViewport({scale:1});
@@ -237,8 +267,8 @@ async function generatePdf(booklet=false){
    const viewport=page.getViewport({scale});
    const canvas=document.createElement("canvas");canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
    await page.render({canvasContext:canvas.getContext("2d"),viewport}).promise;
-   let top=operation==="keep"&&n===firstPage?Math.round(start.y*canvas.height):0;
-   let bottom=operation==="keep"&&n===lastPage?Math.round(end.y*canvas.height):canvas.height;
+   let top=(operation==="keep"||operation==="ranges")&&n===firstPage?Math.round(selectedRange.a.y*canvas.height):0;
+   let bottom=(operation==="keep"||operation==="ranges")&&n===lastPage?Math.round(selectedRange.b.y*canvas.height):canvas.height;
    top=Math.max(0,Math.min(canvas.height,top));bottom=Math.max(0,Math.min(canvas.height,bottom));
    const cutsHere=cuts.filter(c=>n>=c.a.page&&n<=c.b.page);
    const kept=[];let cursor=top;
@@ -285,9 +315,11 @@ async function generatePdf(booklet=false){
     }
    }
    canvas.width=1;canvas.height=1;
-   setProgress(((n-firstPage+1)/(lastPage-firstPage+1))*100);
+   processedPages++;
+   setProgress((processedPages/totalPages)*100);
+   }
   }
-  const suffix=operation==="exclude"?"sem-trechos":"trecho";
+  const suffix=operation==="exclude"?"sem-trechos":operation==="ranges"?"paginas-selecionadas":"trecho";
   if(booklet){
    workStatus.textContent="Organizando as páginas em formato de livreto…";
    const sourceBytes=out.output("arraybuffer");
@@ -324,7 +356,7 @@ async function generatePdf(booklet=false){
   }
   workStatus.textContent=booklet?"Livreto gerado. Imprima em A4, frente e verso, com orientação paisagem e virada pela borda curta.":"PDF gerado. Se o download não começar automaticamente, verifique os downloads do navegador.";
  }catch(err){console.error(err);workStatus.textContent="Erro ao gerar o PDF: "+err.message;}
- finally{$("export").disabled=operation==="keep"?!validRange():!pdf;$("exportBooklet").disabled=operation==="keep"?!validRange():!pdf;setTimeout(()=>setProgress(0,false),1200);}
+ finally{$("export").disabled=!(pdf&&(operation==="ranges"?customRanges.length>0:operation==="keep"?!validRange():true));$("exportBooklet").disabled=!(pdf&&(operation==="ranges"?customRanges.length>0:operation==="keep"?!validRange():true));setTimeout(()=>setProgress(0,false),1200);}
 }
 $("export").addEventListener("click",()=>generatePdf(false));
 $("exportBooklet").addEventListener("click",()=>generatePdf(true));
