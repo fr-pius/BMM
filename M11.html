@@ -57,6 +57,7 @@ footer{color:var(--muted);font-size:.83rem;text-align:center;padding:8px}
     <button id="modeExclude" disabled>Excluir trechos</button>
     <button id="addExclusion" disabled>Adicionar exclusão</button>
     <button id="export" class="primary" disabled>Gerar novo PDF</button>
+    <button id="exportBooklet" disabled>Gerar livreto</button>
   </div>
   <div id="fileStatus" class="status">Abra um arquivo PDF para começar. O arquivo será processado localmente no seu navegador.</div>
   <div class="selection">
@@ -214,10 +215,12 @@ fileInput.addEventListener("change",async e=>{
   updateSelection();$("instruction").textContent="Escolha manter trechos ou excluir trechos. No modo de exclusão, marque início e fim e adicione quantos intervalos desejar.";
  }catch(err){console.error(err);statusEl.textContent="Não foi possível abrir o PDF: "+err.message;pdf=null;}
 });
-$("export").addEventListener("click",async()=>{
+async function generatePdf(booklet=false){
+ const exportButton=booklet?$("exportBooklet"):$("export");
  if(!pdf||(operation==="keep"&&!validRange()))return;
  if(operation==="exclude"&&mode==="start"&&start) { /* início ainda não finalizado */ }
- $("export").disabled=true;setProgress(0);workStatus.textContent="Preparando páginas em alta resolução…";
+ exportButton.disabled=true;
+ $("export").disabled=true;$("exportBooklet").disabled=true;setProgress(0);workStatus.textContent="Preparando páginas em alta resolução…";
  try{
   const {jsPDF}=window.jspdf;
   const out=new jsPDF({orientation:"portrait",unit:"mm",format:"a4",compress:true});
@@ -283,11 +286,47 @@ $("export").addEventListener("click",async()=>{
    canvas.width=1;canvas.height=1;
    setProgress(((n-firstPage+1)/(lastPage-firstPage+1))*100);
   }
-  out.save(`${fileName}-${operation==="exclude"?"sem-trechos":"trecho"}.pdf`);
-  workStatus.textContent="PDF gerado. Se o download não começar automaticamente, verifique os downloads do navegador.";
+  const suffix=operation==="exclude"?"sem-trechos":"trecho";
+  if(booklet){
+   workStatus.textContent="Organizando as páginas em formato de livreto…";
+   const sourceBytes=out.output("arraybuffer");
+   const sourcePdf=await pdfjsLib.getDocument({data:sourceBytes}).promise;
+   const realPages=sourcePdf.numPages;
+   const sheetPages=Math.ceil(realPages/4)*4;
+   const bookletPdf=new jsPDF({orientation:"landscape",unit:"mm",format:"a4",compress:true});
+   const halfW=148.5, pageH=210;
+   const renderPage=async(pageNumber,x)=>{
+    if(pageNumber<1||pageNumber>realPages)return;
+    const page=await sourcePdf.getPage(pageNumber);
+    const base=page.getViewport({scale:1});
+    const viewport=page.getViewport({scale:Math.min(1.8,1500/base.width)});
+    const cv=document.createElement("canvas");
+    cv.width=Math.ceil(viewport.width);cv.height=Math.ceil(viewport.height);
+    await page.render({canvasContext:cv.getContext("2d"),viewport}).promise;
+    bookletPdf.addImage(cv.toDataURL("image/jpeg",0.94),"JPEG",x,0,halfW,pageH,undefined,"FAST");
+    cv.width=1;cv.height=1;
+   };
+   let first=true;
+   for(let sheet=0;sheet<sheetPages/4;sheet++){
+    const frontLeft=sheetPages-2*sheet,frontRight=1+2*sheet;
+    const backLeft=2+2*sheet,backRight=sheetPages-1-2*sheet;
+    if(!first)bookletPdf.addPage("a4","landscape");
+    await renderPage(frontLeft,0);await renderPage(frontRight,halfW);
+    first=false;
+    bookletPdf.addPage("a4","landscape");
+    await renderPage(backLeft,0);await renderPage(backRight,halfW);
+    setProgress(((sheet+1)/(sheetPages/4))*100);
+   }
+   bookletPdf.save(`${fileName}-${suffix}-livreto.pdf`);
+  }else{
+   out.save(`${fileName}-${suffix}.pdf`);
+  }
+  workStatus.textContent=booklet?"Livreto gerado. Imprima em A4, frente e verso, com orientação paisagem e virada pela borda curta.":"PDF gerado. Se o download não começar automaticamente, verifique os downloads do navegador.";
  }catch(err){console.error(err);workStatus.textContent="Erro ao gerar o PDF: "+err.message;}
- finally{$("export").disabled=operation==="keep"?!validRange():!pdf;setTimeout(()=>setProgress(0,false),1200);}
-});
+ finally{$("export").disabled=operation==="keep"?!validRange():!pdf;$("exportBooklet").disabled=operation==="keep"?!validRange():!pdf;setTimeout(()=>setProgress(0,false),1200);}
+}
+$("export").addEventListener("click",()=>generatePdf(false));
+$("exportBooklet").addEventListener("click",()=>generatePdf(true));
 })();
 </script>
 </body>
