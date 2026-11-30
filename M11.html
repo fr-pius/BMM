@@ -50,6 +50,14 @@ footer{color:var(--muted);font-size:.83rem;text-align:center;padding:8px}
   <div class="toolbar">
     <label class="file-label primary" for="file">Abrir PDF</label>
     <input id="file" type="file" accept="application/pdf,.pdf">
+  </div>
+  <div id="toolChooser" style="display:flex;gap:9px;flex-wrap:wrap;margin-top:14px">
+    <strong style="width:100%">Escolha o recurso que deseja utilizar:</strong>
+    <button id="chooseKeep" disabled>Selecionar um trecho</button>
+    <button id="chooseExclude" disabled>Excluir trechos</button>
+    <button id="chooseRanges" disabled>Selecionar páginas ou intervalos</button>
+  </div>
+  <div id="editorControls" class="toolbar" hidden>
     <button id="startMode" disabled>Marcar início</button>
     <button id="endMode" disabled>Marcar fim</button>
     <button id="reset" disabled>Redefinir seleção</button>
@@ -59,7 +67,7 @@ footer{color:var(--muted);font-size:.83rem;text-align:center;padding:8px}
     <button id="export" class="primary" disabled>Gerar novo PDF</button>
     <button id="exportBooklet" disabled>Gerar livreto</button>
   </div>
-  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-top:12px;width:100%">
+  <div id="rangeControls" hidden style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-top:12px;width:100%">
     <label style="flex:1;min-width:230px;font-size:.9rem;color:var(--muted)">Selecionar páginas ou intervalos (ex.: 1-24, 81-123)
       <input id="customRanges" type="text" placeholder="1-24, 81-123" style="display:block;width:100%;margin-top:5px;padding:10px;border:1px solid var(--line);border-radius:8px;font:inherit;color:var(--ink)">
     </label>
@@ -76,8 +84,8 @@ footer{color:var(--muted);font-size:.83rem;text-align:center;padding:8px}
   <div id="progress"><div id="progressBar"></div></div>
   <div id="workStatus" class="status" aria-live="polite"></div>
 </section>
-<section class="panel">
-  <h2 style="font-size:1.08rem;margin:0 0 5px">Páginas do documento</h2>
+<section class="panel" id="previewPanel" hidden>
+  <h2 style="font-size:1.08rem;margin:0 0 5px">Pré-visualização do documento</h2>
   <p class="help">A linha verde indica o começo; a linha dourada indica o término. Toque em qualquer ponto da miniatura para posicionar o marcador ativo.</p>
   <div class="legend"><span><i class="dot" style="background:#16834f"></i>Início</span><span><i class="dot" style="background:#c17b13"></i>Fim</span><span>O trecho entre os marcadores será mantido.</span></div>
   <div id="pages" class="pages" style="margin-top:15px"></div>
@@ -202,6 +210,50 @@ $("addExclusion").addEventListener("click",()=>{if(!validRange())return;exclusio
 $("startMode").addEventListener("click",()=>setMode(mode==="start"?null:"start"));
 $("endMode").addEventListener("click",()=>setMode(mode==="end"?null:"end"));
 $("reset").addEventListener("click",()=>{exclusions=[];start={page:1,y:0};end={page:pdf.numPages,y:1};operation="keep";setMode(null);updateSelection();});
+async function renderPagePreviews(){
+ pagesEl.innerHTML="";pageViews=[];
+ statusEl.textContent="Carregando pré-visualização…";
+ for(let n=1;n<=pdf.numPages;n++){
+  const page=await pdf.getPage(n);
+  const base=page.getViewport({scale:1});
+  const scale=Math.min(0.48,260/base.width);
+  const viewport=page.getViewport({scale});
+  const canvas=document.createElement("canvas");canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
+  await page.render({canvasContext:canvas.getContext("2d"),viewport}).promise;
+  const card=document.createElement("div");card.className="page-card";card.dataset.page=n;
+  const title=document.createElement("div");title.className="page-title";title.innerHTML="<span>Página "+n+"</span><span>"+Math.round(base.width)+" × "+Math.round(base.height)+"</span>";
+  const wrap=document.createElement("div");wrap.className="preview-wrap";wrap.appendChild(canvas);
+  const markers=document.createElement("div");markers.style.cssText="position:absolute;inset:0;pointer-events:none";wrap.appendChild(markers);
+  wrap.addEventListener("click",ev=>{
+   if(!mode)return;
+   const r=wrap.getBoundingClientRect();const y=Math.max(0,Math.min(1,(ev.clientY-r.top)/r.height));
+   if(mode==="start"){start={page:n,y};setMode(operation==="exclude"?"end":null);}
+   else{end={page:n,y};setMode(null);}
+   updateSelection();
+  });
+  card.append(title,wrap);pagesEl.appendChild(card);pageViews.push({num:n,page,canvas,markers,base});
+ }
+ statusEl.textContent=fileName+" · "+pdf.numPages+" página(s)";
+ updateSelection();
+}
+async function chooseTool(tool){
+ if(!pdf)return;
+ operation=tool;exclusions=[];customRanges=[];
+ if(tool==="keep"){start={page:1,y:0};end={page:pdf.numPages,y:1};}
+ else{start=null;end=null;}
+ setMode(tool==="exclude"?"start":null);
+ $("editorControls").hidden=false;
+ $("rangeControls").hidden=tool!=="ranges";
+ $("previewPanel").hidden=false;
+ $("chooseKeep").classList.toggle("active",tool==="keep");
+ $("chooseExclude").classList.toggle("active",tool==="exclude");
+ $("chooseRanges").classList.toggle("active",tool==="ranges");
+ $("instruction").textContent=tool==="keep"?"Marque o início e o fim do trecho que deseja manter.":tool==="exclude"?"Marque o início e o fim de cada trecho que deseja excluir; depois clique em “Adicionar exclusão”.":"Informe as páginas ou intervalos e clique em “Usar somente estas páginas”.";
+ await renderPagePreviews();
+}
+$("chooseKeep").addEventListener("click",()=>chooseTool("keep"));
+$("chooseExclude").addEventListener("click",()=>chooseTool("exclude"));
+$("chooseRanges").addEventListener("click",()=>chooseTool("ranges"));
 fileInput.addEventListener("change",async e=>{
  const file=e.target.files[0];if(!file)return;
  if(file.type!=="application/pdf"&&!file.name.toLowerCase().endsWith(".pdf")){statusEl.textContent="Selecione um arquivo PDF.";return;}
@@ -215,33 +267,10 @@ fileInput.addEventListener("change",async e=>{
   $("startMode").disabled=$("endMode").disabled=$("reset").disabled=false;
   $("modeKeep").disabled=$("modeExclude").disabled=false;
   statusEl.textContent=`${file.name} · ${pdf.numPages} página(s)`;
-  for(let n=1;n<=pdf.numPages;n++){
-   const page=await pdf.getPage(n);
-   const base=page.getViewport({scale:1});
-   const scale=Math.min(0.48,260/base.width);
-   const viewport=page.getViewport({scale});
-   const canvas=document.createElement("canvas");canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
-   await page.render({canvasContext:canvas.getContext("2d"),viewport}).promise;
-   const card=document.createElement("div");card.className="page-card";card.dataset.page=n;
-   const title=document.createElement("div");title.className="page-title";title.innerHTML=`<span>Página ${n}</span><span>${Math.round(base.width)} × ${Math.round(base.height)}</span>`;
-   const wrap=document.createElement("div");wrap.className="preview-wrap";wrap.appendChild(canvas);
-   const markers=document.createElement("div");markers.style.cssText="position:absolute;inset:0;pointer-events:none";wrap.appendChild(markers);
-   wrap.addEventListener("click",ev=>{
-    if(!mode)return;
-    const r=wrap.getBoundingClientRect();const y=Math.max(0,Math.min(1,(ev.clientY-r.top)/r.height));
-    if(mode==="start"){
-     start={page:n,y};
-     // No modo de exclusão, após marcar o início, ativa automaticamente o fim.
-     setMode(operation==="exclude"?"end":null);
-    }else{
-     end={page:n,y};
-     setMode(null);
-    }
-    updateSelection();
-   });
-   card.append(title,wrap);pagesEl.appendChild(card);pageViews.push({num:n,page,canvas,markers,base});
-  }
-  updateSelection();$("instruction").textContent="Escolha manter trechos ou excluir trechos. No modo de exclusão, marque início e fim e adicione quantos intervalos desejar.";
+  $("chooseKeep").disabled=$("chooseExclude").disabled=$("chooseRanges").disabled=false;
+  $("toolChooser").style.display="flex";
+  $("editorControls").hidden=true;$("rangeControls").hidden=true;$("previewPanel").hidden=true;
+  $("instruction").textContent="Escolha um dos recursos acima. A pré-visualização será carregada somente depois dessa escolha.";
  }catch(err){console.error(err);statusEl.textContent="Não foi possível abrir o PDF: "+err.message;pdf=null;}
 });
 async function generateRangesPdf(booklet){
