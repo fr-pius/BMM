@@ -82,17 +82,18 @@ footer{color:var(--muted);font-size:.83rem;text-align:center;padding:8px}
   <div class="legend"><span><i class="dot" style="background:#16834f"></i>Início</span><span><i class="dot" style="background:#c17b13"></i>Fim</span><span>O trecho entre os marcadores será mantido.</span></div>
   <div id="pages" class="pages" style="margin-top:15px"></div>
 </section>
-<div class="note"><b>Observação:</b> para preservar a aparência e permitir recortar qualquer região, o PDF gerado transforma as páginas em imagens de alta resolução. O texto do arquivo final não será selecionável nem pesquisável. O arquivo original não é alterado.</div>
+<div class="note"><b>Observação:</b> a seleção direta de páginas extrai as páginas originais do PDF, preservando texto, vetores, fontes e imagens sempre que possível. Já o recorte visual por marcadores e a função antiga de montagem de trechos continuam usando renderização em imagem. O arquivo original nunca é alterado.</div>
 <footer>PDF Trechos · processamento local no navegador</footer>
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
 <script>
 (() => {
 "use strict";
 const $ = id => document.getElementById(id);
 const fileInput=$("file"), pagesEl=$("pages"), statusEl=$("fileStatus"), workStatus=$("workStatus");
-let pdf=null, fileName="documento", pageViews=[], mode=null;
+let pdf=null, originalPdfBytes=null, fileName="documento", pageViews=[], mode=null;
 let start={page:1,y:0}, end=null, operation="keep", exclusions=[], customRanges=[];
 const A4W=210, A4H=297, MARGIN=10, CONTENT_W=A4W-2*MARGIN, CONTENT_H=A4H-2*MARGIN;
 if(window.pdfjsLib){pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";}
@@ -208,6 +209,7 @@ fileInput.addEventListener("change",async e=>{
   statusEl.textContent="Abrindo documento…";workStatus.textContent="";pagesEl.innerHTML="";pageViews=[];setProgress(0,false);
   fileName=file.name.replace(/\.pdf$/i,"")||"documento";
   const bytes=await file.arrayBuffer();
+  originalPdfBytes=bytes.slice(0);
   pdf=await pdfjsLib.getDocument({data:bytes}).promise;
   start={page:1,y:0};end={page:pdf.numPages,y:1};operation="keep";exclusions=[];customRanges=[];$("customRanges").value="";
   $("startMode").disabled=$("endMode").disabled=$("reset").disabled=false;
@@ -242,9 +244,65 @@ fileInput.addEventListener("change",async e=>{
   updateSelection();$("instruction").textContent="Escolha manter trechos ou excluir trechos. No modo de exclusão, marque início e fim e adicione quantos intervalos desejar.";
  }catch(err){console.error(err);statusEl.textContent="Não foi possível abrir o PDF: "+err.message;pdf=null;}
 });
+async function generateRangesPdf(booklet){
+ $("export").disabled=$("exportBooklet").disabled=true;
+ setProgress(15);workStatus.textContent="Extraindo as páginas originais, sem convertê-las em imagens…";
+ try{
+  if(!window.PDFLib)throw new Error("A biblioteca de edição de PDF não foi carregada. Verifique a conexão e tente novamente.");
+  const {PDFDocument}=PDFLib;
+  const selectedDoc=await PDFDocument.create();
+  const indices=[];
+  customRanges.forEach(r=>{for(let n=r.first;n<=r.last;n++)indices.push(n-1);});
+  const sourceDoc=await PDFDocument.load(originalPdfBytes);
+  const copied=await selectedDoc.copyPages(sourceDoc,indices);
+  copied.forEach(p=>selectedDoc.addPage(p));
+  const selectedBytes=await selectedDoc.save();
+  if(!booklet){
+   downloadPdfBytes(selectedBytes,fileName+"-paginas-selecionadas.pdf");
+   workStatus.textContent="PDF gerado com as páginas originais. Texto, vetores e imagens foram preservados sempre que suportados pelo formato.";
+  }else{
+   workStatus.textContent="Impondo as páginas originais em folhas A4, sem rasterização…";setProgress(45);
+   const embedded=await selectedDoc.embedPdf(selectedBytes);
+   const sheetPages=Math.ceil(embedded.length/4)*4;
+   const bookletDoc=await PDFDocument.create();
+   const W=841.8898,H=595.2756,half=W/2;
+   const drawSlot=(page,embeddedPage,x)=>{
+    if(!embeddedPage)return;
+    const scale=Math.min(half/embeddedPage.width,H/embeddedPage.height);
+    const w=embeddedPage.width*scale,h=embeddedPage.height*scale;
+    page.drawPage(embeddedPage,{x:x+(half-w)/2,y:(H-h)/2,width:w,height:h});
+   };
+   for(let sheet=0;sheet<sheetPages/4;sheet++){
+    let page=bookletDoc.addPage([W,H]);
+    drawSlot(page,embedded[sheetPages-1-2*sheet],0);
+    drawSlot(page,embedded[2*sheet],half);
+    page=bookletDoc.addPage([W,H]);
+    drawSlot(page,embedded[2*sheet+1],0);
+    drawSlot(page,embedded[sheetPages-2-2*sheet],half);
+    setProgress(45+50*((sheet+1)/(sheetPages/4)));
+   }
+   const bookletBytes=await bookletDoc.save();
+   downloadPdfBytes(bookletBytes,fileName+"-paginas-selecionadas-livreto.pdf");
+   workStatus.textContent="Livreto gerado com as páginas originais, sem convertê-las em fotografias. Imprima em A4, paisagem e frente e verso.";
+  }
+ }catch(err){console.error(err);workStatus.textContent="Erro ao extrair as páginas: "+err.message;}
+ finally{
+  const canExport=!!pdf&&(operation==="ranges"?customRanges.length>0:operation==="keep"?!validRange():true);
+  $("export").disabled=$("exportBooklet").disabled=!canExport;
+  setTimeout(()=>setProgress(0,false),1200);
+ }
+}
+function downloadPdfBytes(bytes,name){
+ const blob=new Blob([bytes],{type:"application/pdf"});
+ const url=URL.createObjectURL(blob);
+ const a=document.createElement("a");a.href=url;a.download=name;
+ document.body.appendChild(a);a.click();a.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),30000);
+}
 async function generatePdf(booklet=false){
  const exportButton=booklet?$("exportBooklet"):$("export");
  if(!pdf||(operation==="keep"&&!validRange()))return;
+ if(operation==="ranges"){await generateRangesPdf(booklet);return;}
  if(operation==="exclude"&&mode==="start"&&start) { /* início ainda não finalizado */ }
  exportButton.disabled=true;
  $("export").disabled=true;$("exportBooklet").disabled=true;setProgress(0);workStatus.textContent="Preparando páginas em alta resolução…";
