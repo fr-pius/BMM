@@ -37,10 +37,10 @@ input[type=file]{display:none}
 .page-card.between{border-color:#9bc9ad}
 .legend{display:flex;gap:16px;flex-wrap:wrap;font-size:.86rem;color:var(--muted);margin-top:12px}
 .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px}
-#progress{height:8px;background:#e7eee9;border-radius:10px;overflow:hidden;margin-top:12px;display:none}
+#progress{height:12px;background:#e7eee9;border:1px solid #cbd8cf;border-radius:10px;overflow:hidden;margin-top:12px;display:none}
 #progress>div{height:100%;width:0;background:var(--accent);transition:width .15s}
- #progress.loading>div{width:35%!important;animation:loadingSlide 1.15s ease-in-out infinite alternate}
- @keyframes loadingSlide{from{transform:translateX(-5%)}to{transform:translateX(190%)}}
+#progress.loading>div{width:38%!important;position:relative;animation:loadingSlide 1s ease-in-out infinite alternate}
+@keyframes loadingSlide{from{transform:translateX(0)}to{transform:translateX(160%)}}
 .note{background:#fff8e8;border:1px solid #f0dfb5;border-radius:10px;padding:12px;font-size:.9rem;color:#624b1d}
 footer{color:var(--muted);font-size:.83rem;text-align:center;padding:8px}
 @media(max-width:560px){header{padding:18px}main{margin-top:12px}.panel{padding:13px}.pages{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.page-card{padding:7px}}
@@ -275,7 +275,8 @@ fileInput.addEventListener("change",async e=>{
  try{
   statusEl.textContent="Abrindo documento…";pagesEl.innerHTML="";pageViews=[];
   setLoadingProgress("Preparando a leitura do arquivo…");
-  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+  // Pausa curta para o navegador pintar a barra antes do processamento.
+   await new Promise(resolve=>setTimeout(resolve,120));
   fileName=file.name.replace(/\.pdf$/i,"")||"documento";
   workStatus.textContent="Lendo o arquivo PDF…";
   const bytes=await file.arrayBuffer();
