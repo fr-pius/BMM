@@ -65,8 +65,14 @@ footer{color:var(--muted);font-size:.83rem;text-align:center;padding:8px}
     <button id="modeKeep" class="active" disabled>Manter trechos</button>
     <button id="modeExclude" disabled>Excluir trechos</button>
     <button id="addExclusion" disabled>Adicionar exclusão</button>
-    <button id="export" class="primary" disabled>Gerar novo PDF</button>
-    <button id="exportBooklet" disabled>Gerar livreto</button>
+  </div>
+  <div id="outputControls" hidden style="margin-top:16px;padding-top:14px;border-top:1px solid var(--line)">
+    <strong style="display:block;margin-bottom:9px">Como deseja gerar o resultado?</strong>
+    <div class="toolbar">
+      <button id="export" class="primary" disabled>Gerar PDF</button>
+      <button id="exportBooklet" class="primary" disabled>Gerar livreto</button>
+    </div>
+    <p class="help">As duas opções utilizam a mesma seleção. O livreto organiza as páginas para impressão em frente e verso.</p>
   </div>
   <div id="rangeControls" hidden style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-top:12px;width:100%">
     <label style="flex:1;min-width:230px;font-size:.9rem;color:var(--muted)">Selecionar páginas ou intervalos (ex.: 1-24, 81-123)
@@ -245,6 +251,7 @@ async function chooseTool(tool){
  setMode(tool==="exclude"?"start":null);
  $("editorControls").hidden=false;
  $("rangeControls").hidden=tool!=="ranges";
+ $("outputControls").hidden=false;
  $("previewPanel").hidden=false;
  $("chooseKeep").classList.toggle("active",tool==="keep");
  $("chooseExclude").classList.toggle("active",tool==="exclude");
@@ -270,7 +277,7 @@ fileInput.addEventListener("change",async e=>{
   statusEl.textContent=`${file.name} · ${pdf.numPages} página(s)`;
   $("chooseKeep").disabled=$("chooseExclude").disabled=$("chooseRanges").disabled=false;
   $("toolChooser").style.display="flex";
-  $("editorControls").hidden=true;$("rangeControls").hidden=true;$("previewPanel").hidden=true;
+  $("editorControls").hidden=true;$("rangeControls").hidden=true;$("outputControls").hidden=true;$("previewPanel").hidden=true;
   $("instruction").textContent="Escolha um dos recursos acima. A pré-visualização será carregada somente depois dessa escolha.";
  }catch(err){console.error(err);statusEl.textContent="Não foi possível abrir o PDF: "+err.message;pdf=null;}
 });
