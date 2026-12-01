@@ -124,7 +124,7 @@ footer{color:var(--muted);font-size:.83rem;text-align:center;padding:8px}
 "use strict";
 const $ = id => document.getElementById(id);
 const fileInput=$("file"), pagesEl=$("pages"), statusEl=$("fileStatus"), workStatus=$("workStatus");
-let pdf=null, originalPdfBytes=null, fileName="documento", pageViews=[], mode=null;
+let pdf=null, originalPdfFile=null, fileName="documento", pageViews=[], mode=null;
 let start={page:1,y:0}, end=null, operation="keep", exclusions=[], customRanges=[];
 const A4W=210, A4H=297, MARGIN=10, CONTENT_W=A4W-2*MARGIN, CONTENT_H=A4H-2*MARGIN;
 if(window.pdfjsLib){pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";}
@@ -282,7 +282,7 @@ $("chooseRanges").addEventListener("click",()=>chooseTool("ranges"));
 fileInput.addEventListener("change",async e=>{
  const file=e.target.files[0];if(!file)return;
  if(file.type!=="application/pdf"&&!file.name.toLowerCase().endsWith(".pdf")){statusEl.textContent="Selecione um arquivo PDF.";fileInput.value="";return;}
- pdf=null;originalPdfBytes=null;
+ pdf=null;originalPdfFile=file;
  $("chooseKeep").disabled=$("chooseExclude").disabled=$("chooseRanges").disabled=true;
  $("export").disabled=$("exportBooklet").disabled=true;
  $("outputControls").hidden=true;$("previewPanel").hidden=true;
@@ -294,7 +294,6 @@ fileInput.addEventListener("change",async e=>{
   fileName=file.name.replace(/\.pdf$/i,"")||"documento";
   workStatus.textContent="Lendo o arquivo PDF…";
   const bytes=await file.arrayBuffer();
-  originalPdfBytes=bytes.slice(0);
   setLoadingProgress("Interpretando a estrutura do PDF…");
   await new Promise(resolve=>requestAnimationFrame(resolve));
   const loadingTask=pdfjsLib.getDocument({data:bytes});
@@ -312,14 +311,15 @@ fileInput.addEventListener("change",async e=>{
   workStatus.textContent="PDF carregado com sucesso. Já pode escolher o recurso desejado.";
   $("loadingOverlay").hidden=true;
   setTimeout(()=>setProgress(0,false),1800);
- }catch(err){console.error(err);statusEl.textContent="Não foi possível abrir o PDF: "+err.message;workStatus.textContent="O carregamento não foi concluído: "+err.message;pdf=null;originalPdfBytes=null;$("loadingOverlay").hidden=true;setProgress(0,false);}
+ }catch(err){console.error(err);statusEl.textContent="Não foi possível abrir o PDF: "+err.message;workStatus.textContent="O carregamento não foi concluído: "+err.message;pdf=null;originalPdfFile=null;$("loadingOverlay").hidden=true;setProgress(0,false);}
 });async function generateOriginalBooklet(){
  $("export").disabled=$("exportBooklet").disabled=true;
  setProgress(10);workStatus.textContent="Lendo o PDF original e preparando o livreto…";
  try{
   if(!window.PDFLib)throw new Error("A biblioteca de edição de PDF não foi carregada. Verifique a conexão e tente novamente.");
   const {PDFDocument}=PDFLib;
-  const source=await PDFDocument.load(originalPdfBytes);
+  const sourceBytes=await originalPdfFile.arrayBuffer();
+  const source=await PDFDocument.load(sourceBytes);
   const sourcePages=source.getPages();
   const booklet=await PDFDocument.create();
   // Incorpora explicitamente todas as páginas do arquivo original no documento de destino.
@@ -361,7 +361,8 @@ async function generateRangesPdf(booklet){
   const selectedDoc=await PDFDocument.create();
   const indices=[];
   customRanges.forEach(r=>{for(let n=r.first;n<=r.last;n++)indices.push(n-1);});
-  const sourceDoc=await PDFDocument.load(originalPdfBytes);
+  const sourceBytes=await originalPdfFile.arrayBuffer();
+  const sourceDoc=await PDFDocument.load(sourceBytes);
   const copied=await selectedDoc.copyPages(sourceDoc,indices);
   copied.forEach(p=>selectedDoc.addPage(p));
   const selectedBytes=await selectedDoc.save();
@@ -403,6 +404,12 @@ async function generateRangesPdf(booklet){
   setTimeout(()=>setProgress(0,false),1200);
  }
 }
+function downloadPdfFile(file,name){
+ const url=URL.createObjectURL(file);
+ const a=document.createElement("a");a.href=url;a.download=name;
+ document.body.appendChild(a);a.click();a.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),30000);
+}
 function downloadPdfBytes(bytes,name){
  const blob=new Blob([bytes],{type:"application/pdf"});
  const url=URL.createObjectURL(blob);
@@ -415,7 +422,7 @@ async function generatePdf(booklet=false){
  if(!pdf)return;
  if(operation==="original"){
   if(booklet){await generateOriginalBooklet();}
-  else{downloadPdfBytes(originalPdfBytes,fileName+".pdf");workStatus.textContent="Cópia do PDF original gerada, sem alterações.";}
+  else{downloadPdfFile(originalPdfFile,fileName+".pdf");workStatus.textContent="Cópia do PDF original gerada, sem alterações.";}
   return;
  }
  if(operation==="keep"&&!validRange())return;
