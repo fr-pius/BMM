@@ -288,10 +288,10 @@ async function generateOriginalBooklet(){
  try{
   if(!window.PDFLib)throw new Error("A biblioteca de edição de PDF não foi carregada. Verifique a conexão e tente novamente.");
   const {PDFDocument}=PDFLib;
-  const source=await PDFDocument.load(originalPdfBytes);
-  const embedded=await source.embedPdf(originalPdfBytes);
-  const sheetPages=Math.ceil(embedded.length/4)*4;
   const booklet=await PDFDocument.create();
+  // As páginas incorporadas precisam pertencer ao mesmo documento que as recebe em drawPage.
+  const embedded=await booklet.embedPdf(originalPdfBytes);
+  const sheetPages=Math.ceil(embedded.length/4)*4;
   const W=841.8898,H=595.2756,half=W/2;
   const drawSlot=(page,embeddedPage,x)=>{
    if(!embeddedPage)return;
@@ -336,9 +336,10 @@ async function generateRangesPdf(booklet){
    workStatus.textContent="PDF gerado com as páginas originais. Texto, vetores e imagens foram preservados sempre que suportados pelo formato.";
   }else{
    workStatus.textContent="Impondo as páginas originais em folhas A4, sem rasterização…";setProgress(45);
-   const embedded=await selectedDoc.embedPdf(selectedBytes);
-   const sheetPages=Math.ceil(embedded.length/4)*4;
    const bookletDoc=await PDFDocument.create();
+   // Incorporar no documento de destino evita referências de páginas pertencentes a outro PDF.
+   const embedded=await bookletDoc.embedPdf(selectedBytes);
+   const sheetPages=Math.ceil(embedded.length/4)*4;
    const W=841.8898,H=595.2756,half=W/2;
    const drawSlot=(page,embeddedPage,x)=>{
     if(!embeddedPage)return;
