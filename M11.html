@@ -72,7 +72,7 @@ footer{color:var(--muted);font-size:.83rem;text-align:center;padding:8px}
       <button id="export" class="primary" disabled>Gerar PDF</button>
       <button id="exportBooklet" class="primary" disabled>Gerar livreto</button>
     </div>
-    <p class="help">As duas opções utilizam a mesma seleção. O livreto organiza as páginas para impressão em frente e verso.</p>
+    <p class="help">Sem escolher uma ferramenta de edição, “Gerar PDF” baixa uma cópia intacta e “Gerar livreto” organiza diretamente o documento original para impressão frente e verso. Se desejar editar ou selecionar páginas, escolha primeiro um recurso acima.</p>
   </div>
   <div id="rangeControls" hidden style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-top:12px;width:100%">
     <label style="flex:1;min-width:230px;font-size:.9rem;color:var(--muted)">Selecionar páginas ou intervalos (ex.: 1-24, 81-123)
@@ -129,7 +129,7 @@ function updateSelection(){
     if(start&&start.page===v.num)addMarker(v.markers,start.y,"start","INÍCIO");
     if(end&&end.page===v.num)addMarker(v.markers,end.y,"end","FIM");
   });
-  const canExport=!!pdf&&(operation==="ranges"?customRanges.length>0:operation==="keep"?!validRange():true);
+  const canExport=!!pdf&&(operation==="original"|| (operation==="ranges"?customRanges.length>0:operation==="keep"?!validRange():true));
   $("export").disabled=!canExport;
   $("exportBooklet").disabled=!canExport;
   const list=$("exclusionList");list.innerHTML="";
@@ -271,16 +271,53 @@ fileInput.addEventListener("change",async e=>{
   const bytes=await file.arrayBuffer();
   originalPdfBytes=bytes.slice(0);
   pdf=await pdfjsLib.getDocument({data:bytes}).promise;
-  start={page:1,y:0};end={page:pdf.numPages,y:1};operation="keep";exclusions=[];customRanges=[];$("customRanges").value="";
+  start={page:1,y:0};end={page:pdf.numPages,y:1};operation="original";exclusions=[];customRanges=[];$("customRanges").value="";
   $("startMode").disabled=$("endMode").disabled=$("reset").disabled=false;
   $("modeKeep").disabled=$("modeExclude").disabled=false;
   statusEl.textContent=`${file.name} · ${pdf.numPages} página(s)`;
   $("chooseKeep").disabled=$("chooseExclude").disabled=$("chooseRanges").disabled=false;
   $("toolChooser").style.display="flex";
-  $("editorControls").hidden=true;$("rangeControls").hidden=true;$("outputControls").hidden=true;$("previewPanel").hidden=true;
+  $("editorControls").hidden=true;$("rangeControls").hidden=true;$("outputControls").hidden=false;$("previewPanel").hidden=true;
+  $("export").disabled=false;$("exportBooklet").disabled=false;
   $("instruction").textContent="Escolha um dos recursos acima. A pré-visualização será carregada somente depois dessa escolha.";
  }catch(err){console.error(err);statusEl.textContent="Não foi possível abrir o PDF: "+err.message;pdf=null;}
 });
+async function generateOriginalBooklet(){
+ $("export").disabled=$("exportBooklet").disabled=true;
+ setProgress(10);workStatus.textContent="Lendo o PDF original e preparando o livreto…";
+ try{
+  if(!window.PDFLib)throw new Error("A biblioteca de edição de PDF não foi carregada. Verifique a conexão e tente novamente.");
+  const {PDFDocument}=PDFLib;
+  const source=await PDFDocument.load(originalPdfBytes);
+  const embedded=await source.embedPdf(originalPdfBytes);
+  const sheetPages=Math.ceil(embedded.length/4)*4;
+  const booklet=await PDFDocument.create();
+  const W=841.8898,H=595.2756,half=W/2;
+  const drawSlot=(page,embeddedPage,x)=>{
+   if(!embeddedPage)return;
+   const scale=Math.min(half/embeddedPage.width,H/embeddedPage.height);
+   const w=embeddedPage.width*scale,h=embeddedPage.height*scale;
+   page.drawPage(embeddedPage,{x:x+(half-w)/2,y:(H-h)/2,width:w,height:h});
+  };
+  for(let sheet=0;sheet<sheetPages/4;sheet++){
+   let page=booklet.addPage([W,H]);
+   drawSlot(page,embedded[sheetPages-1-2*sheet],0);
+   drawSlot(page,embedded[2*sheet],half);
+   page=booklet.addPage([W,H]);
+   drawSlot(page,embedded[2*sheet+1],0);
+   drawSlot(page,embedded[sheetPages-2-2*sheet],half);
+   setProgress(10+85*((sheet+1)/(sheetPages/4)));
+  }
+  const bytes=await booklet.save();
+  downloadPdfBytes(bytes,fileName+"-livreto.pdf");
+  workStatus.textContent="Livreto gerado diretamente do PDF original, sem necessidade de editar ou pré-visualizar. Imprima em A4, paisagem, frente e verso, com virada pela borda curta.";
+ }catch(err){console.error(err);workStatus.textContent="Erro ao gerar o livreto: "+err.message;}
+ finally{
+  const canExport=!!pdf&&(operation==="original"||(operation==="ranges"?customRanges.length>0:operation==="keep"?!validRange():true));
+  $("export").disabled=$("exportBooklet").disabled=!canExport;
+  setTimeout(()=>setProgress(0,false),1200);
+ }
+}
 async function generateRangesPdf(booklet){
  $("export").disabled=$("exportBooklet").disabled=true;
  setProgress(15);workStatus.textContent="Extraindo as páginas originais, sem convertê-las em imagens…";
@@ -324,7 +361,7 @@ async function generateRangesPdf(booklet){
   }
  }catch(err){console.error(err);workStatus.textContent="Erro ao extrair as páginas: "+err.message;}
  finally{
-  const canExport=!!pdf&&(operation==="ranges"?customRanges.length>0:operation==="keep"?!validRange():true);
+  const canExport=!!pdf&&(operation==="original"||(operation==="ranges"?customRanges.length>0:operation==="keep"?!validRange():true));
   $("export").disabled=$("exportBooklet").disabled=!canExport;
   setTimeout(()=>setProgress(0,false),1200);
  }
@@ -338,7 +375,13 @@ function downloadPdfBytes(bytes,name){
 }
 async function generatePdf(booklet=false){
  const exportButton=booklet?$("exportBooklet"):$("export");
- if(!pdf||(operation==="keep"&&!validRange()))return;
+ if(!pdf)return;
+ if(operation==="original"){
+  if(booklet){await generateOriginalBooklet();}
+  else{downloadPdfBytes(originalPdfBytes,fileName+".pdf");workStatus.textContent="Cópia do PDF original gerada, sem alterações.";}
+  return;
+ }
+ if(operation==="keep"&&!validRange())return;
  if(operation==="ranges"){await generateRangesPdf(booklet);return;}
  if(operation==="exclude"&&mode==="start"&&start) { /* início ainda não finalizado */ }
  exportButton.disabled=true;
@@ -451,7 +494,7 @@ async function generatePdf(booklet=false){
   }
   workStatus.textContent=booklet?"Livreto gerado. Imprima em A4, frente e verso, com orientação paisagem e virada pela borda curta.":"PDF gerado. Se o download não começar automaticamente, verifique os downloads do navegador.";
  }catch(err){console.error(err);workStatus.textContent="Erro ao gerar o PDF: "+err.message;}
- finally{$("export").disabled=!(pdf&&(operation==="ranges"?customRanges.length>0:operation==="keep"?!validRange():true));$("exportBooklet").disabled=!(pdf&&(operation==="ranges"?customRanges.length>0:operation==="keep"?!validRange():true));setTimeout(()=>setProgress(0,false),1200);}
+ finally{$("export").disabled=!(pdf&&(operation==="original"||(operation==="ranges"?customRanges.length>0:operation==="keep"?!validRange():true)));$("exportBooklet").disabled=!(pdf&&(operation==="original"||(operation==="ranges"?customRanges.length>0:operation==="keep"?!validRange():true)));setTimeout(()=>setProgress(0,false),1200);}
 }
 $("export").addEventListener("click",()=>generatePdf(false));
 $("exportBooklet").addEventListener("click",()=>generatePdf(true));
