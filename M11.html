@@ -288,10 +288,13 @@ async function generateOriginalBooklet(){
  try{
   if(!window.PDFLib)throw new Error("A biblioteca de edição de PDF não foi carregada. Verifique a conexão e tente novamente.");
   const {PDFDocument}=PDFLib;
+  const source=await PDFDocument.load(originalPdfBytes);
+  const sourcePages=source.getPages();
   const booklet=await PDFDocument.create();
-  // As páginas incorporadas precisam pertencer ao mesmo documento que as recebe em drawPage.
-  const embedded=await booklet.embedPdf(originalPdfBytes);
-  const sheetPages=Math.ceil(embedded.length/4)*4;
+  // Incorpora explicitamente todas as páginas do arquivo original no documento de destino.
+  const embedded=await booklet.embedPages(sourcePages);
+  if(embedded.length!==pdf.numPages)throw new Error(`Foram lidas ${embedded.length} de ${pdf.numPages} páginas do PDF original. O livreto foi interrompido para evitar um resultado incompleto.`);
+  const sheetPages=Math.ceil(pdf.numPages/4)*4;
   const W=841.8898,H=595.2756,half=W/2;
   const drawSlot=(page,embeddedPage,x)=>{
    if(!embeddedPage)return;
@@ -336,10 +339,12 @@ async function generateRangesPdf(booklet){
    workStatus.textContent="PDF gerado com as páginas originais. Texto, vetores e imagens foram preservados sempre que suportados pelo formato.";
   }else{
    workStatus.textContent="Impondo as páginas originais em folhas A4, sem rasterização…";setProgress(45);
+   const selectedSource=await PDFDocument.load(selectedBytes);
    const bookletDoc=await PDFDocument.create();
-   // Incorporar no documento de destino evita referências de páginas pertencentes a outro PDF.
-   const embedded=await bookletDoc.embedPdf(selectedBytes);
-   const sheetPages=Math.ceil(embedded.length/4)*4;
+   // Incorpora explicitamente todas as páginas selecionadas no documento de destino.
+   const embedded=await bookletDoc.embedPages(selectedSource.getPages());
+   if(embedded.length!==indices.length)throw new Error(`Foram incorporadas ${embedded.length} de ${indices.length} páginas selecionadas.`);
+   const sheetPages=Math.ceil(indices.length/4)*4;
    const W=841.8898,H=595.2756,half=W/2;
    const drawSlot=(page,embeddedPage,x)=>{
     if(!embeddedPage)return;
