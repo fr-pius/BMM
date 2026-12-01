@@ -39,6 +39,8 @@ input[type=file]{display:none}
 .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px}
 #progress{height:8px;background:#e7eee9;border-radius:10px;overflow:hidden;margin-top:12px;display:none}
 #progress>div{height:100%;width:0;background:var(--accent);transition:width .15s}
+ #progress.loading>div{width:35%!important;animation:loadingSlide 1.15s ease-in-out infinite alternate}
+ @keyframes loadingSlide{from{transform:translateX(-5%)}to{transform:translateX(190%)}}
 .note{background:#fff8e8;border:1px solid #f0dfb5;border-radius:10px;padding:12px;font-size:.9rem;color:#624b1d}
 footer{color:var(--muted);font-size:.83rem;text-align:center;padding:8px}
 @media(max-width:560px){header{padding:18px}main{margin-top:12px}.panel{padding:13px}.pages{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.page-card{padding:7px}}
@@ -113,6 +115,7 @@ let start={page:1,y:0}, end=null, operation="keep", exclusions=[], customRanges=
 const A4W=210, A4H=297, MARGIN=10, CONTENT_W=A4W-2*MARGIN, CONTENT_H=A4H-2*MARGIN;
 if(window.pdfjsLib){pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";}
 function setProgress(p,show=true){$("progress").style.display=show?"block":"none";$("progressBar").style.width=Math.max(0,Math.min(100,p))+"%";}
+ function setLoadingProgress(message){$("progress").style.display="block";$("progress").classList.add("loading");$("progressBar").style.width="35%";workStatus.textContent=message;}
 function updateSelection(){
   $("modeKeep").classList.toggle("active",operation==="keep");
   $("modeExclude").classList.toggle("active",operation==="exclude");
@@ -264,23 +267,39 @@ $("chooseExclude").addEventListener("click",()=>chooseTool("exclude"));
 $("chooseRanges").addEventListener("click",()=>chooseTool("ranges"));
 fileInput.addEventListener("change",async e=>{
  const file=e.target.files[0];if(!file)return;
- if(file.type!=="application/pdf"&&!file.name.toLowerCase().endsWith(".pdf")){statusEl.textContent="Selecione um arquivo PDF.";return;}
+ if(file.type!=="application/pdf"&&!file.name.toLowerCase().endsWith(".pdf")){statusEl.textContent="Selecione um arquivo PDF.";fileInput.value="";return;}
+ pdf=null;originalPdfBytes=null;
+ $("chooseKeep").disabled=$("chooseExclude").disabled=$("chooseRanges").disabled=true;
+ $("export").disabled=$("exportBooklet").disabled=true;
+ $("outputControls").hidden=true;$("previewPanel").hidden=true;
  try{
-  statusEl.textContent="Abrindo documento…";workStatus.textContent="";pagesEl.innerHTML="";pageViews=[];setProgress(0,false);
+  statusEl.textContent="Abrindo documento…";pagesEl.innerHTML="";pageViews=[];setLoadingProgress("Lendo o arquivo PDF…");
   fileName=file.name.replace(/\.pdf$/i,"")||"documento";
-  const bytes=await file.arrayBuffer();
+  const bytes=await new Promise((resolve,reject)=>{
+   const reader=new FileReader();
+   reader.onprogress=ev=>{if(ev.lengthComputable){const pct=Math.round((ev.loaded/ev.total)*40);$("progress").classList.remove("loading");$("progressBar").style.width=Math.max(2,pct)+"%";workStatus.textContent="Lendo o arquivo: "+(Math.round(ev.loaded/1024/1024*10)/10)+" de "+(Math.round(ev.total/1024/1024*10)/10)+" MB…";}};
+   reader.onload=()=>resolve(reader.result);
+   reader.onerror=()=>reject(reader.error||new Error("Falha ao ler o arquivo."));
+   reader.onabort=()=>reject(new Error("Leitura do arquivo cancelada."));
+   reader.readAsArrayBuffer(file);
+  });
   originalPdfBytes=bytes.slice(0);
-  pdf=await pdfjsLib.getDocument({data:bytes}).promise;
+  workStatus.textContent="Interpretando a estrutura do PDF…";
+  const loadingTask=pdfjsLib.getDocument({data:bytes});
+  loadingTask.onProgress=ev=>{if(ev.total){const pct=40+Math.round((ev.loaded/ev.total)*55);$("progress").classList.remove("loading");$("progressBar").style.width=Math.min(95,pct)+"%";workStatus.textContent="Analisando o PDF: "+(Math.round(ev.loaded/1024/1024*10)/10)+" de "+(Math.round(ev.total/1024/1024*10)/10)+" MB…";}};
+  pdf=await loadingTask.promise;
   start={page:1,y:0};end={page:pdf.numPages,y:1};operation="original";exclusions=[];customRanges=[];$("customRanges").value="";
   $("startMode").disabled=$("endMode").disabled=$("reset").disabled=false;
   $("modeKeep").disabled=$("modeExclude").disabled=false;
-  statusEl.textContent=`${file.name} · ${pdf.numPages} página(s)`;
+  statusEl.textContent=file.name+" · "+pdf.numPages+" página(s)";
   $("chooseKeep").disabled=$("chooseExclude").disabled=$("chooseRanges").disabled=false;
   $("toolChooser").style.display="flex";
   $("editorControls").hidden=true;$("rangeControls").hidden=true;$("outputControls").hidden=false;$("previewPanel").hidden=true;
   $("export").disabled=false;$("exportBooklet").disabled=false;
   $("instruction").textContent="Escolha um dos recursos acima. A pré-visualização será carregada somente depois dessa escolha.";
- }catch(err){console.error(err);statusEl.textContent="Não foi possível abrir o PDF: "+err.message;pdf=null;}
+  $("progress").classList.remove("loading");$("progressBar").style.width="100%";workStatus.textContent="PDF carregado com sucesso. Já pode escolher o recurso desejado.";
+  setTimeout(()=>setProgress(0,false),1800);
+ }catch(err){console.error(err);statusEl.textContent="Não foi possível abrir o PDF: "+err.message;workStatus.textContent="O carregamento não foi concluído.";pdf=null;originalPdfBytes=null;setProgress(0,false);}
 });
 async function generateOriginalBooklet(){
  $("export").disabled=$("exportBooklet").disabled=true;
