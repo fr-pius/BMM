@@ -273,20 +273,16 @@ fileInput.addEventListener("change",async e=>{
  $("export").disabled=$("exportBooklet").disabled=true;
  $("outputControls").hidden=true;$("previewPanel").hidden=true;
  try{
-  statusEl.textContent="Abrindo documento…";pagesEl.innerHTML="";pageViews=[];setLoadingProgress("Lendo o arquivo PDF…");
+  statusEl.textContent="Abrindo documento…";pagesEl.innerHTML="";pageViews=[];
+  setLoadingProgress("Preparando a leitura do arquivo…");
+  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
   fileName=file.name.replace(/\.pdf$/i,"")||"documento";
-  const bytes=await new Promise((resolve,reject)=>{
-   const reader=new FileReader();
-   reader.onprogress=ev=>{if(ev.lengthComputable){const pct=Math.round((ev.loaded/ev.total)*40);$("progress").classList.remove("loading");$("progressBar").style.width=Math.max(2,pct)+"%";workStatus.textContent="Lendo o arquivo: "+(Math.round(ev.loaded/1024/1024*10)/10)+" de "+(Math.round(ev.total/1024/1024*10)/10)+" MB…";}};
-   reader.onload=()=>resolve(reader.result);
-   reader.onerror=()=>reject(reader.error||new Error("Falha ao ler o arquivo."));
-   reader.onabort=()=>reject(new Error("Leitura do arquivo cancelada."));
-   reader.readAsArrayBuffer(file);
-  });
+  workStatus.textContent="Lendo o arquivo PDF…";
+  const bytes=await file.arrayBuffer();
   originalPdfBytes=bytes.slice(0);
-  workStatus.textContent="Interpretando a estrutura do PDF…";
+  setLoadingProgress("Interpretando a estrutura do PDF…");
+  await new Promise(resolve=>requestAnimationFrame(resolve));
   const loadingTask=pdfjsLib.getDocument({data:bytes});
-  loadingTask.onProgress=ev=>{if(ev.total){const pct=40+Math.round((ev.loaded/ev.total)*55);$("progress").classList.remove("loading");$("progressBar").style.width=Math.min(95,pct)+"%";workStatus.textContent="Analisando o PDF: "+(Math.round(ev.loaded/1024/1024*10)/10)+" de "+(Math.round(ev.total/1024/1024*10)/10)+" MB…";}};
   pdf=await loadingTask.promise;
   start={page:1,y:0};end={page:pdf.numPages,y:1};operation="original";exclusions=[];customRanges=[];$("customRanges").value="";
   $("startMode").disabled=$("endMode").disabled=$("reset").disabled=false;
@@ -297,11 +293,11 @@ fileInput.addEventListener("change",async e=>{
   $("editorControls").hidden=true;$("rangeControls").hidden=true;$("outputControls").hidden=false;$("previewPanel").hidden=true;
   $("export").disabled=false;$("exportBooklet").disabled=false;
   $("instruction").textContent="Escolha um dos recursos acima. A pré-visualização será carregada somente depois dessa escolha.";
-  $("progress").classList.remove("loading");$("progressBar").style.width="100%";workStatus.textContent="PDF carregado com sucesso. Já pode escolher o recurso desejado.";
+  $("progress").classList.remove("loading");$("progressBar").style.width="100%";
+  workStatus.textContent="PDF carregado com sucesso. Já pode escolher o recurso desejado.";
   setTimeout(()=>setProgress(0,false),1800);
- }catch(err){console.error(err);statusEl.textContent="Não foi possível abrir o PDF: "+err.message;workStatus.textContent="O carregamento não foi concluído.";pdf=null;originalPdfBytes=null;setProgress(0,false);}
-});
-async function generateOriginalBooklet(){
+ }catch(err){console.error(err);statusEl.textContent="Não foi possível abrir o PDF: "+err.message;workStatus.textContent="O carregamento não foi concluído: "+err.message;pdf=null;originalPdfBytes=null;setProgress(0,false);}
+});async function generateOriginalBooklet(){
  $("export").disabled=$("exportBooklet").disabled=true;
  setProgress(10);workStatus.textContent="Lendo o PDF original e preparando o livreto…";
  try{
