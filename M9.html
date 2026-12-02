@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Editor de cartas colecionáveis — M9</title>
   <script src="https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
   <style>
     :root {
       --cw: 7.5cm;
@@ -2151,44 +2152,53 @@
 
       $('exportCardPdf').onclick = async () => {
         const button = $('exportCardPdf');
-        const sheet = $('printSheet');
-        let pageStyle = null;
+        let resultBlob = null;
+        let resultFilename = '';
+        let resultMessage = '';
         button.disabled = true;
-        $('status').textContent = 'Preparando o PDF individual da figurinha…';
+        $('status').textContent = 'Gerando PDF individual em 600 dpi…';
         try {
+          if (!window.jspdf || typeof window.jspdf.jsPDF !== 'function') {
+            throw new Error('A biblioteca de PDF não carregou. Atualize a página e tente novamente.');
+          }
           await refreshCardView('');
-          sheet.replaceChildren();
           const w = Number(val('cardSize'));
           const h = w * 1.4;
           if (![6.3, 7.5, 8, 9].includes(w)) {
             throw new Error('Selecione uma dimensão válida para a figurinha.');
           }
-          document.documentElement.style.setProperty('--print-w', w + 'cm');
-          document.documentElement.style.setProperty('--print-h', h + 'cm');
-          sheet.classList.add('single-pdf');
-          sheet.appendChild(await createPrintCard());
 
-          // O navegador gera o PDF a partir do DOM e das CSS do próprio M9.
-          // O tamanho de página é o tamanho físico selecionado para a figurinha.
-          pageStyle = document.createElement('style');
-          pageStyle.id = 'm9-single-pdf-page';
-          pageStyle.textContent = '@page { size: ' + w + 'cm ' + h + 'cm; margin: 0; }';
-          document.head.appendChild(pageStyle);
-
-          if (document.fonts && document.fonts.ready) await document.fonts.ready;
-          await new Promise(resolve => requestAnimationFrame(() =>
-            requestAnimationFrame(resolve)));
-          $('status').textContent = 'Na janela de impressão, escolha “Salvar como PDF”.';
-          window.print();
-          $('status').textContent = 'PDF individual preparado. Selecione “Salvar como PDF” na janela de impressão.';
+          // Usa a captura de alta resolução já corrigida do M9 e a incorpora
+          // em uma página PDF com a medida física exata da figurinha.
+          const pngBytes = await captureCardPng();
+          const pngBlob = new Blob([pngBytes], { type: 'image/png' });
+          const pngDataUrl = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result);
+            reader.onerror = () => reject(new Error('Não foi possível preparar a imagem para o PDF.'));
+            reader.readAsDataURL(pngBlob);
+          });
+          const PDF = window.jspdf.jsPDF;
+          const pdf = new PDF({
+            orientation: 'portrait',
+            unit: 'cm',
+            format: [w, h],
+            compress: true,
+            putOnlyUsedFonts: true
+          });
+          pdf.addImage(pngDataUrl, 'PNG', 0, 0, w, h, undefined, 'FAST');
+          resultBlob = pdf.output('blob');
+          resultFilename = safeName(val('title') || 'figurinha') + '.pdf';
+          resultMessage = 'PDF individual gerado (' + w + ' × ' + h.toFixed(2) + ' cm, 600 dpi).';
         } catch (error) {
-          $('status').textContent = 'Não foi possível preparar o PDF: ' +
-            (error?.message || 'erro desconhecido.');
+          showDownloadMessage('Não foi possível gerar o PDF: ' + (error?.message || 'erro desconhecido.'), true);
+          $('status').textContent = 'Não foi possível gerar o PDF: ' + (error?.message || 'erro desconhecido.');
         } finally {
-          sheet.classList.remove('single-pdf');
-          sheet.replaceChildren();
-          if (pageStyle) pageStyle.remove();
           button.disabled = false;
+        }
+        if (resultBlob) {
+          offerDownload(resultBlob, resultFilename, resultMessage);
+          $('status').textContent = resultMessage;
         }
       };
 
