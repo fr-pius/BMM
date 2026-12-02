@@ -1603,13 +1603,15 @@
         if (![6.3, 7.5, 8, 9].includes(widthCm)) {
           throw new Error('Selecione uma dimensão válida para a carta antes de exportar.');
         }
-        const dpi = 300;
+        // Exportação em 600 dpi: mantém a medida física, mas rasteriza texto
+        // e detalhes em dobro da densidade usada anteriormente (300 dpi).
+        const dpi = 600;
         const pixelWidth = Math.round(widthCm / 2.54 * dpi);
         const pixelHeight = Math.round(heightCm / 2.54 * dpi);
 
         // html-to-image usa SVG foreignObject e o motor de renderização do próprio
-        // navegador. Diferentemente do html2canvas, não redesenha cada CSS por
-        // uma implementação própria: captura os estilos calculados da prévia.
+        // navegador. A captura é solicitada diretamente na densidade final de 600 dpi,
+        // sem ampliar depois um PNG de baixa resolução.
         if (!window.htmlToImage || typeof window.htmlToImage.toCanvas !== 'function') {
           throw new Error('O componente de captura não carregou. Atualize a página e tente novamente.');
         }
