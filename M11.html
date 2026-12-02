@@ -297,24 +297,29 @@ fileInput.addEventListener("change",async e=>{
   workStatus.textContent="Lendo o arquivo PDF…";
   setLoadingProgress("Lendo somente os blocos necessários do PDF…");
   await new Promise(resolve=>requestAnimationFrame(resolve));
+  const fileMB=(file.size/1024/1024).toFixed(1);
+  statusEl.textContent="Arquivo selecionado: "+file.name+" · "+fileMB+" MB. Iniciando PDF.js…";
+  workStatus.textContent="Etapa 1/3: inicializando o leitor de PDF.";
   const rangeTransport=new pdfjsLib.PDFDataRangeTransport(file.size,null);
   let bytesRead=0,rangeCount=0,rangeFailed=false;
   rangeTransport.requestDataRange=(begin,end)=>{
+   workStatus.textContent="Etapa 2/3: PDF.js solicitou o bloco "+begin+"–"+end+" bytes.";
+   $("loadingMessage").textContent="Solicitação de bloco recebida…";
    const timer=setTimeout(()=>{
     if(rangeFailed)return;
     rangeFailed=true;
-    const message="A leitura do PDF está parada ao solicitar um bloco do arquivo. O navegador não conseguiu concluir a abertura deste documento de 0,9 GB.";
+    const message="Tempo esgotado ao ler o bloco "+begin+"–"+end+" bytes. Nenhum bloco terminou de ser recebido.";
     statusEl.textContent=message;
-    workStatus.textContent=message+" Tente uma cópia menor ou dividir o PDF em partes.";
+    workStatus.textContent=message+" O navegador ou o arquivo não respondeu à leitura local.";
     $("loadingOverlay").hidden=true;
-   },45000);
+   },20000);
    file.slice(begin,end).arrayBuffer().then(buffer=>{
     clearTimeout(timer);
     if(rangeFailed)return;
     const data=new Uint8Array(buffer);
     bytesRead+=data.byteLength;rangeCount++;
-    $("loadingMessage").textContent="Lendo blocos do PDF… "+(bytesRead/1024/1024).toFixed(1)+" MB recebidos";
-    workStatus.textContent="Leitura por blocos: "+(bytesRead/1024/1024).toFixed(1)+" MB · "+rangeCount+" bloco(s)";
+    $("loadingMessage").textContent="Blocos recebidos: "+(bytesRead/1024/1024).toFixed(1)+" MB";
+    workStatus.textContent="Etapa 2/3: "+(bytesRead/1024/1024).toFixed(1)+" MB recebidos · "+rangeCount+" bloco(s).";
     rangeTransport.onDataRange(begin,data);
    }).catch(error=>{
     clearTimeout(timer);rangeFailed=true;
@@ -324,10 +329,14 @@ fileInput.addEventListener("change",async e=>{
     $("loadingOverlay").hidden=true;
    });
   };
-  // Libera o transporte de intervalos para que o PDF.js possa iniciar as solicitações de blocos.
   rangeTransport.transportReady();
+  workStatus.textContent="Etapa 2/3: transporte pronto; aguardando a primeira solicitação de bloco do PDF.js.";
   const loadingTask=pdfjsLib.getDocument({range:rangeTransport,length:file.size,rangeChunkSize:65536,disableStream:true,disableAutoFetch:true});
-  pdf=await loadingTask.promise;
+  loadingTask.onProgress=progress=>{
+   workStatus.textContent="PDF.js informou progresso: "+(progress.loaded||0)+" / "+(progress.total||file.size)+" bytes.";
+  };
+  const loadTimeout=new Promise((_,reject)=>setTimeout(()=>reject(new Error("O PDF.js não terminou a abertura em 60 segundos. Confira a etapa e o bloco indicados acima.")),60000));
+  pdf=await Promise.race([loadingTask.promise,loadTimeout]);
   if(rangeFailed)throw new Error("A leitura de um bloco do arquivo falhou ou expirou.");
   start={page:1,y:0};end={page:pdf.numPages,y:1};operation="original";exclusions=[];customRanges=[];$("customRanges").value="";
   $("startMode").disabled=$("endMode").disabled=$("reset").disabled=false;
