@@ -61,6 +61,26 @@ footer{color:var(--muted);font-size:.83rem;text-align:center;padding:8px}
     <label class="file-label primary" for="file">Abrir PDF</label>
     <input id="file" type="file" accept="application/pdf,.pdf">
   </div>
+
+  <div style="margin-top:14px;padding-top:14px;border-top:1px solid var(--line)">
+    <strong style="display:block;margin-bottom:8px">JPGs para PDF</strong>
+    <p class="help">Escolha várias imagens JPG. Cada imagem será uma página; a ordenação será automática pelo nome do arquivo (ordem natural: 1, 2, 10). Não é necessário abrir um PDF.</p>
+    <div class="toolbar" style="margin-top:10px">
+      <label class="file-label primary" for="jpgFiles">Selecionar JPGs</label>
+      <input id="jpgFiles" type="file" accept="image/jpeg,.jpg,.jpeg" multiple>
+      <label>Margens
+        <select id="jpgMargin" style="display:block;padding:9px;border:1px solid var(--line);border-radius:8px;font:inherit">
+          <option value="0">Sem margens</option>
+          <option value="5">5 mm</option>
+          <option value="10" selected>10 mm</option>
+          <option value="15">15 mm</option>
+        </select>
+      </label>
+      <button id="makeJpgPdf" class="primary" disabled>Gerar PDF</button>
+    </div>
+    <div id="jpgStatus" class="status" aria-live="polite">Nenhuma imagem selecionada.</div>
+    <div id="jpgFileList" class="help" style="white-space:pre-wrap;overflow-wrap:anywhere"></div>
+  </div>
   <div id="toolChooser" style="display:flex;gap:9px;flex-wrap:wrap;margin-top:14px">
     <strong style="width:100%">Escolha o recurso que deseja utilizar:</strong>
     <button id="chooseKeep" disabled>Selecionar um trecho</button>
@@ -154,6 +174,51 @@ const MAX_SAFE_PAGES=300;
 let start={page:1,y:0}, end=null, operation="keep", exclusions=[], customRanges=[];
 const A4W=210, A4H=297, MARGIN=10, CONTENT_W=A4W-2*MARGIN, CONTENT_H=A4H-2*MARGIN;
 if(window.pdfjsLib){pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";}
+
+async function makePdfFromJpgs(){
+ const input=$("jpgFiles"),files=Array.from(input.files||[]);
+ const status=$("jpgStatus"),button=$("makeJpgPdf");
+ if(!files.length)return;
+ button.disabled=true;
+ status.textContent="Preparando "+files.length+" imagem(ns) e ordenando pelo nome…";
+ try{
+  if(!window.PDFLib)throw new Error("A biblioteca PDF não foi carregada. Verifique a conexão.");
+  const sorted=files.slice().sort((a,b)=>a.name.localeCompare(b.name,"pt-BR",{numeric:true,sensitivity:"base"}));
+  const doc=await PDFLib.PDFDocument.create();
+  const margin=Number($("jpgMargin").value);
+  const a4Portrait=[595.2756,841.8898],a4Landscape=[841.8898,595.2756];
+  for(let i=0;i<sorted.length;i++){
+   const file=sorted[i];
+   if(!/\.jpe?g$/i.test(file.name)&&file.type!=="image/jpeg")throw new Error("O arquivo “"+file.name+"” não parece ser um JPG.");
+   const bytes=new Uint8Array(await file.arrayBuffer());
+   const jpg=await doc.embedJpg(bytes);
+   const landscape=jpg.width>jpg.height;
+   const size=landscape?a4Landscape:a4Portrait;
+   const page=doc.addPage(size);
+   const availableW=size[0]-margin*2,availableH=size[1]-margin*2;
+   const scale=Math.min(availableW/jpg.width,availableH/jpg.height);
+   const width=jpg.width*scale,height=jpg.height*scale;
+   page.drawImage(jpg,{x:(size[0]-width)/2,y:(size[1]-height)/2,width,height});
+   status.textContent="Adicionando "+(i+1)+" de "+sorted.length+": "+file.name;
+  }
+  const bytes=await doc.save();
+  const blob=new Blob([bytes],{type:"application/pdf"});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement("a");a.href=url;a.download="imagens-jpg-ordenadas.pdf";
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),30000);
+  status.textContent="PDF criado com "+sorted.length+" página(s), ordenadas pelo nome dos JPG.";
+ }catch(err){console.error(err);status.textContent="Não foi possível criar o PDF: "+err.message;}
+ finally{button.disabled=!(input.files&&input.files.length);}
+}
+$("jpgFiles").addEventListener("change",()=>{
+ const files=Array.from($("jpgFiles").files||[]).sort((a,b)=>a.name.localeCompare(b.name,"pt-BR",{numeric:true,sensitivity:"base"}));
+ $("jpgFileList").textContent=files.map((f,i)=>(i+1)+". "+f.name).join("\n");
+ $("jpgStatus").textContent=files.length+" imagem(ns) selecionada(s), ordenadas pelo nome.";
+ $("makeJpgPdf").disabled=!files.length;
+});
+$("makeJpgPdf").addEventListener("click",makePdfFromJpgs);
+
 function setProgress(p,show=true){$("progress").style.display=show?"block":"none";$("progressBar").style.width=Math.max(0,Math.min(100,p))+"%";}
  function setLoadingProgress(message){const overlay=$("loadingOverlay");overlay.hidden=false;$("loadingMessage").textContent=message;workStatus.textContent=message;}
 function updateSelection(){
