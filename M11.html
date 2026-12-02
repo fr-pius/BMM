@@ -215,9 +215,9 @@ async function makePdfFromJpgs(){
 }
 let selectedJpgFiles=[];
 function setJpgSelection(fileList,fromFolder){
- selectedJpgFiles=Array.from(fileList||[]).filter(f=>/\\.jpe?g$/i.test(f.name)||f.type==="image/jpeg");
+ selectedJpgFiles=Array.from(fileList||[]).filter(f=>/\.jpe?g$/i.test(f.name)||f.type==="image/jpeg");
  selectedJpgFiles.sort((a,b)=>(a.webkitRelativePath||a.name).localeCompare(b.webkitRelativePath||b.name,"pt-BR",{numeric:true,sensitivity:"base"}));
- $("jpgFileList").textContent=selectedJpgFiles.map((f,i)=>(i+1)+". "+(f.webkitRelativePath||f.name)).join("\\n");
+ $("jpgFileList").textContent=selectedJpgFiles.map((f,i)=>(i+1)+". "+(f.webkitRelativePath||f.name)).join("\n");
  $("jpgStatus").textContent=selectedJpgFiles.length+" JPG(s) "+(fromFolder?"encontrado(s) na pasta":"selecionado(s)")+(selectedJpgFiles.length?", ordenados pelo nome.":".");
  $("makeJpgPdf").disabled=!selectedJpgFiles.length;
 }
