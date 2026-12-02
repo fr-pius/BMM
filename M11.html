@@ -382,7 +382,7 @@ fileInput.addEventListener("change",async e=>{
   statusEl.textContent=file.name+" · "+pdf.numPages+" página(s) · limite seguro: "+Math.min(pdf.numPages,MAX_SAFE_PAGES)+" páginas por etapa";
   $("chooseKeep").disabled=$("chooseExclude").disabled=$("chooseRanges").disabled=false;
   $("chooseWhiten").disabled=false;
-  $("whitePages").value="1-"+Math.min(pdf.numPages,MAX_SAFE_PAGES);
+  $("whitePages").value="1-"+Math.min(pdf.numPages,100);
   $("toolChooser").style.display="flex";
   $("editorControls").hidden=true;$("rangeControls").hidden=true;$("outputControls").hidden=false;$("previewPanel").hidden=true;
   $("export").disabled=false;$("exportBooklet").disabled=false;
