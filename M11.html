@@ -68,6 +68,8 @@ footer{color:var(--muted);font-size:.83rem;text-align:center;padding:8px}
     <div class="toolbar" style="margin-top:10px">
       <label class="file-label primary" for="jpgFiles">Selecionar JPGs</label>
       <input id="jpgFiles" type="file" accept="image/jpeg,.jpg,.jpeg" multiple>
+      <label class="file-label" for="jpgFolder">Selecionar pasta</label>
+      <input id="jpgFolder" type="file" accept="image/jpeg,.jpg,.jpeg" webkitdirectory directory multiple>
       <label>Margens
         <select id="jpgMargin" style="display:block;padding:9px;border:1px solid var(--line);border-radius:8px;font:inherit">
           <option value="0">Sem margens</option>
@@ -176,14 +178,14 @@ const A4W=210, A4H=297, MARGIN=10, CONTENT_W=A4W-2*MARGIN, CONTENT_H=A4H-2*MARGI
 if(window.pdfjsLib){pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";}
 
 async function makePdfFromJpgs(){
- const input=$("jpgFiles"),files=Array.from(input.files||[]);
+ const input=$("jpgFiles"),files=selectedJpgFiles.slice();
  const status=$("jpgStatus"),button=$("makeJpgPdf");
  if(!files.length)return;
  button.disabled=true;
  status.textContent="Preparando "+files.length+" imagem(ns) e ordenando pelo nome…";
  try{
   if(!window.PDFLib)throw new Error("A biblioteca PDF não foi carregada. Verifique a conexão.");
-  const sorted=files.slice().sort((a,b)=>a.name.localeCompare(b.name,"pt-BR",{numeric:true,sensitivity:"base"}));
+  const sorted=files.slice().sort((a,b)=>(a.webkitRelativePath||a.name).localeCompare(b.webkitRelativePath||b.name,"pt-BR",{numeric:true,sensitivity:"base"}));
   const doc=await PDFLib.PDFDocument.create();
   const margin=Number($("jpgMargin").value);
   const a4Portrait=[595.2756,841.8898],a4Landscape=[841.8898,595.2756];
@@ -199,7 +201,7 @@ async function makePdfFromJpgs(){
    const scale=Math.min(availableW/jpg.width,availableH/jpg.height);
    const width=jpg.width*scale,height=jpg.height*scale;
    page.drawImage(jpg,{x:(size[0]-width)/2,y:(size[1]-height)/2,width,height});
-   status.textContent="Adicionando "+(i+1)+" de "+sorted.length+": "+file.name;
+   status.textContent="Adicionando "+(i+1)+" de "+sorted.length+": "+(file.webkitRelativePath||file.name);
   }
   const bytes=await doc.save();
   const blob=new Blob([bytes],{type:"application/pdf"});
@@ -209,14 +211,18 @@ async function makePdfFromJpgs(){
   setTimeout(()=>URL.revokeObjectURL(url),30000);
   status.textContent="PDF criado com "+sorted.length+" página(s), ordenadas pelo nome dos JPG.";
  }catch(err){console.error(err);status.textContent="Não foi possível criar o PDF: "+err.message;}
- finally{button.disabled=!(input.files&&input.files.length);}
+ finally{button.disabled=!selectedJpgFiles.length;}
 }
-$("jpgFiles").addEventListener("change",()=>{
- const files=Array.from($("jpgFiles").files||[]).sort((a,b)=>a.name.localeCompare(b.name,"pt-BR",{numeric:true,sensitivity:"base"}));
- $("jpgFileList").textContent=files.map((f,i)=>(i+1)+". "+f.name).join("\n");
- $("jpgStatus").textContent=files.length+" imagem(ns) selecionada(s), ordenadas pelo nome.";
- $("makeJpgPdf").disabled=!files.length;
-});
+let selectedJpgFiles=[];
+function setJpgSelection(fileList,fromFolder){
+ selectedJpgFiles=Array.from(fileList||[]).filter(f=>/\\.jpe?g$/i.test(f.name)||f.type==="image/jpeg");
+ selectedJpgFiles.sort((a,b)=>(a.webkitRelativePath||a.name).localeCompare(b.webkitRelativePath||b.name,"pt-BR",{numeric:true,sensitivity:"base"}));
+ $("jpgFileList").textContent=selectedJpgFiles.map((f,i)=>(i+1)+". "+(f.webkitRelativePath||f.name)).join("\\n");
+ $("jpgStatus").textContent=selectedJpgFiles.length+" JPG(s) "+(fromFolder?"encontrado(s) na pasta":"selecionado(s)")+(selectedJpgFiles.length?", ordenados pelo nome.":".");
+ $("makeJpgPdf").disabled=!selectedJpgFiles.length;
+}
+$("jpgFiles").addEventListener("change",()=>setJpgSelection($("jpgFiles").files,false));
+$("jpgFolder").addEventListener("change",()=>setJpgSelection($("jpgFolder").files,true));
 $("makeJpgPdf").addEventListener("click",makePdfFromJpgs);
 
 function setProgress(p,show=true){$("progress").style.display=show?"block":"none";$("progressBar").style.width=Math.max(0,Math.min(100,p))+"%";}
