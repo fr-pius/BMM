@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Editor de cartas colecionáveis — M9</title>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <script src="https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
   <style>
     :root {
       --cw: 7.5cm;
@@ -485,16 +485,14 @@
         box-shadow: none !important;
       }
 
-      .print-card .frame {
+      .print-card > img {
         display: block !important;
-        visibility: visible !important;
-        opacity: 1 !important;
         position: absolute !important;
-        z-index: 5 !important;
         inset: 0 !important;
         width: 100% !important;
         height: 100% !important;
         object-fit: fill !important;
+        border: 0 !important;
         -webkit-print-color-adjust: exact;
         print-color-adjust: exact;
       }
@@ -1580,53 +1578,25 @@
 
       // Cria a mesma composição de carta usada pela folha de impressão.
       // Tanto imprimir quanto exportar PNG partem deste mesmo elemento.
-      async function createPrintCard() {
+      // A impressão recebe a mesma imagem rasterizada que a exportação PNG.
+      // Assim não há uma segunda composição HTML/CSS que possa divergir.
+      async function createPrintCard(imageUrl) {
         const wrap = document.createElement('div');
         wrap.className = 'print-card';
-        const clone = card.cloneNode(true);
-        clone.removeAttribute('id');
-
-        // Preserva a composição atual e incorpora as imagens no próprio clone.
-        // Isso evita que a moldura remota ou carregada localmente desapareça
-        // ao o navegador preparar a folha de impressão.
-        const sourceImages = [...card.querySelectorAll('img')];
-        const cloneImages = [...clone.querySelectorAll('img')];
-        for (let i = 0; i < cloneImages.length; i++) {
-          const source = sourceImages[i];
-          const target = cloneImages[i];
-          if (!source) continue;
-          const src = source.currentSrc || source.src;
-          if (!src) continue;
-          target.removeAttribute('srcset');
-          target.removeAttribute('sizes');
-          target.src = src;
-          try {
-            const embedded = await imageToDataUrl(source);
-            if (embedded) target.src = embedded;
-          } catch (error) {
-            // Mantém o caminho original como alternativa se a origem não permitir
-            // conversão; a impressão ainda tentará carregar a imagem normalmente.
-          }
-          if (target.decode) {
-            try { await target.decode(); } catch (_) {}
-          } else {
-            await waitForImage(target);
-          }
+        const image = document.createElement('img');
+        image.alt = 'Figurinha para impressão';
+        image.src = imageUrl;
+        image.draggable = false;
+        if (image.decode) {
+          try { await image.decode(); } catch (_) {}
+        } else {
+          await waitForImage(image);
         }
-
-        clone.querySelectorAll('.txt').forEach(el => {
-          el.classList.remove('selected');
-          el.querySelectorAll('.handle').forEach(handle => handle.remove());
-          el.style.setProperty('border-color', 'transparent', 'important');
-          el.style.setProperty('background', 'transparent', 'important');
-        });
-        wrap.appendChild(clone);
+        wrap.appendChild(image);
         return wrap;
       }
 
       async function captureCardPng() {
-        // Captura o cartão real da pré-visualização, sem criar clone nem recalcular
-        // coordenadas. Apenas retiramos temporariamente os elementos de edição.
         syncSize();
         const widthCm = Number(val('cardSize'));
         const heightCm = widthCm * 1.4;
@@ -1637,81 +1607,48 @@
         const pixelWidth = Math.round(widthCm / 2.54 * dpi);
         const pixelHeight = Math.round(heightCm / 2.54 * dpi);
 
-        if (typeof window.html2canvas !== 'function') {
-          throw new Error('O componente de captura não carregou. Verifique a conexão com a internet e atualize a página.');
+        // html-to-image usa SVG foreignObject e o motor de renderização do próprio
+        // navegador. Diferentemente do html2canvas, não redesenha cada CSS por
+        // uma implementação própria: captura os estilos calculados da prévia.
+        if (!window.htmlToImage || typeof window.htmlToImage.toCanvas !== 'function') {
+          throw new Error('O componente de captura não carregou. Atualize a página e tente novamente.');
         }
-
         await Promise.all([...card.querySelectorAll('img')].map(waitForImage));
         if (document.fonts && document.fonts.ready) await document.fonts.ready;
-
-        const cardRect = card.getBoundingClientRect();
-        if (!cardRect.width || !cardRect.height) {
+        const rect = card.getBoundingClientRect();
+        if (!rect.width || !rect.height) {
           throw new Error('A pré-visualização está sem dimensões. Atualize a carta e tente novamente.');
         }
 
         const oldCardStyle = card.getAttribute('style');
-        const textElements = [...card.querySelectorAll('.txt')];
-        const oldTextStates = textElements.map(el => ({
-          el,
-          style: el.getAttribute('style'),
-          className: el.className
+        const oldClassName = card.className;
+        const textStates = [...card.querySelectorAll('.txt')].map(el => ({
+          el, className: el.className, style: el.getAttribute('style')
         }));
-        const imageStates = [];
         try {
-          // Incorpora imagens remotas temporariamente para evitar bloqueio CORS.
-          for (const img of card.querySelectorAll('img')) {
-            const dataUrl = await imageToDataUrl(img);
-            if (!dataUrl) continue;
-            imageStates.push({
-              img,
-              src: img.getAttribute('src'),
-              srcset: img.getAttribute('srcset'),
-              sizes: img.getAttribute('sizes')
-            });
-            img.removeAttribute('srcset');
-            img.removeAttribute('sizes');
-            img.src = dataUrl;
-            if (img.decode) await img.decode();
-          }
-
           card.style.setProperty('box-shadow', 'none', 'important');
-          textElements.forEach(el => {
-            // Congela a caixa nas coordenadas reais calculadas pelo navegador.
-            // O html2canvas pode interpretar translate(-50%, -50%) com arredondamento
-            // diferente; usar os limites medidos evita esse desvio no PNG.
-            const textRect = el.getBoundingClientRect();
+          textStates.forEach(({el}) => {
             el.classList.remove('selected');
+            el.style.setProperty('border-color', 'transparent', 'important');
+            el.style.setProperty('background', 'transparent', 'important');
             el.querySelectorAll('.handle').forEach(handle => {
               handle.style.setProperty('display', 'none', 'important');
             });
-            el.style.setProperty('left', (textRect.left - cardRect.left) + 'px', 'important');
-            el.style.setProperty('top', (textRect.top - cardRect.top) + 'px', 'important');
-            el.style.setProperty('width', textRect.width + 'px', 'important');
-            el.style.setProperty('height', textRect.height + 'px', 'important');
-            el.style.setProperty('transform', 'none', 'important');
-            el.style.setProperty('border-color', 'transparent', 'important');
-            el.style.setProperty('background', 'transparent', 'important');
           });
-
           await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-          const rect = card.getBoundingClientRect();
-          const canvas = await window.html2canvas(card, {
-            backgroundColor: null,
-            scale: pixelWidth / rect.width,
+
+          let canvas = await window.htmlToImage.toCanvas(card, {
             width: rect.width,
             height: rect.height,
-            useCORS: true,
-            allowTaint: false,
-            logging: false,
-            imageTimeout: 15000,
-            scrollX: 0,
-            scrollY: 0
+            pixelRatio: pixelWidth / rect.width,
+            backgroundColor: null,
+            cacheBust: true,
+            imagePlaceholder: '',
+            filter: node => !(node.classList && node.classList.contains('handle'))
           });
-
-          if (!canvas.width || !canvas.height) {
+          if (!canvas || !canvas.width || !canvas.height) {
             throw new Error('A captura da pré-visualização ficou vazia.');
           }
-
           if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
             const normalized = document.createElement('canvas');
             normalized.width = pixelWidth;
@@ -1723,25 +1660,17 @@
             ctx.drawImage(canvas, 0, 0, pixelWidth, pixelHeight);
             canvas.width = 0;
             canvas.height = 0;
-            return await addPngDpi(normalized, pixelWidth, pixelHeight, widthCm, heightCm);
+            canvas = normalized;
           }
-
           return await addPngDpi(canvas, pixelWidth, pixelHeight, widthCm, heightCm);
         } finally {
+          card.className = oldClassName;
           if (oldCardStyle === null) card.removeAttribute('style');
           else card.setAttribute('style', oldCardStyle);
-          oldTextStates.forEach(({el, style, className}) => {
+          textStates.forEach(({el, className, style}) => {
             el.className = className;
             if (style === null) el.removeAttribute('style');
             else el.setAttribute('style', style);
-          });
-          imageStates.forEach(({img, src, srcset, sizes}) => {
-            if (src === null) img.removeAttribute('src');
-            else img.setAttribute('src', src);
-            if (srcset === null) img.removeAttribute('srcset');
-            else img.setAttribute('srcset', srcset);
-            if (sizes === null) img.removeAttribute('sizes');
-            else img.setAttribute('sizes', sizes);
           });
         }
       }
@@ -2164,17 +2093,20 @@
         $('status').textContent = 'Textos e posições padrão restaurados.';
       };
 
+      let printImageUrl = null;
       async function makePrint() {
         const sheet = $('printSheet');
         sheet.replaceChildren();
+        if (printImageUrl) URL.revokeObjectURL(printImageUrl);
+        const pngBytes = await captureCardPng();
+        printImageUrl = URL.createObjectURL(new Blob([pngBytes], { type: 'image/png' }));
 
         const w = Number(val('cardSize'));
         const h = w * 1.4;
         const cols = 2;
         const rows = Math.max(1, Math.floor(27 / (h + 0.5)));
-
         for (let i = 0; i < cols * rows; i++) {
-          sheet.appendChild(await createPrintCard());
+          sheet.appendChild(await createPrintCard(printImageUrl));
         }
         if (document.fonts && document.fonts.ready) await document.fonts.ready;
         await new Promise(resolve => requestAnimationFrame(() =>
