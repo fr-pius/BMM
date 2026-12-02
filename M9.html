@@ -477,9 +477,26 @@
       }
 
       .print-card .card {
+        position: relative !important;
+        isolation: isolate;
+        overflow: hidden;
         width: 100%;
         height: 100%;
-        box-shadow: none;
+        box-shadow: none !important;
+      }
+
+      .print-card .frame {
+        display: block !important;
+        visibility: visible !important;
+        opacity: 1 !important;
+        position: absolute !important;
+        z-index: 5 !important;
+        inset: 0 !important;
+        width: 100% !important;
+        height: 100% !important;
+        object-fit: fill !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
       }
 
       .print-card .txt {
@@ -1563,15 +1580,40 @@
 
       // Cria a mesma composição de carta usada pela folha de impressão.
       // Tanto imprimir quanto exportar PNG partem deste mesmo elemento.
-      function createPrintCard() {
+      async function createPrintCard() {
         const wrap = document.createElement('div');
         wrap.className = 'print-card';
         const clone = card.cloneNode(true);
         clone.removeAttribute('id');
 
-        // A exportação deve ser uma cópia fiel da pré-visualização.
-        // Não recalcula centros, posições nem dimensões: conserva os estilos
-        // e as medidas que já estão aplicados no cartão visível.
+        // Preserva a composição atual e incorpora as imagens no próprio clone.
+        // Isso evita que a moldura remota ou carregada localmente desapareça
+        // ao o navegador preparar a folha de impressão.
+        const sourceImages = [...card.querySelectorAll('img')];
+        const cloneImages = [...clone.querySelectorAll('img')];
+        for (let i = 0; i < cloneImages.length; i++) {
+          const source = sourceImages[i];
+          const target = cloneImages[i];
+          if (!source) continue;
+          const src = source.currentSrc || source.src;
+          if (!src) continue;
+          target.removeAttribute('srcset');
+          target.removeAttribute('sizes');
+          target.src = src;
+          try {
+            const embedded = await imageToDataUrl(source);
+            if (embedded) target.src = embedded;
+          } catch (error) {
+            // Mantém o caminho original como alternativa se a origem não permitir
+            // conversão; a impressão ainda tentará carregar a imagem normalmente.
+          }
+          if (target.decode) {
+            try { await target.decode(); } catch (_) {}
+          } else {
+            await waitForImage(target);
+          }
+        }
+
         clone.querySelectorAll('.txt').forEach(el => {
           el.classList.remove('selected');
           el.querySelectorAll('.handle').forEach(handle => handle.remove());
@@ -2122,9 +2164,9 @@
         $('status').textContent = 'Textos e posições padrão restaurados.';
       };
 
-      function makePrint() {
+      async function makePrint() {
         const sheet = $('printSheet');
-        sheet.innerHTML = '';
+        sheet.replaceChildren();
 
         const w = Number(val('cardSize'));
         const h = w * 1.4;
@@ -2132,13 +2174,28 @@
         const rows = Math.max(1, Math.floor(27 / (h + 0.5)));
 
         for (let i = 0; i < cols * rows; i++) {
-          sheet.appendChild(createPrintCard());
+          sheet.appendChild(await createPrintCard());
         }
+        if (document.fonts && document.fonts.ready) await document.fonts.ready;
+        await new Promise(resolve => requestAnimationFrame(() =>
+          requestAnimationFrame(resolve)));
       }
 
-      $('print').onclick = () => {
-        makePrint();
-        window.print();
+      $('print').onclick = async () => {
+        const button = $('print');
+        button.disabled = true;
+        $('status').textContent = 'Preparando cartas e molduras para impressão…';
+        try {
+          await refreshCardView('');
+          await makePrint();
+          window.print();
+          $('status').textContent = 'Folha de impressão preparada.';
+        } catch (error) {
+          $('status').textContent = 'Não foi possível preparar a impressão: ' +
+            (error?.message || 'erro desconhecido.');
+        } finally {
+          button.disabled = false;
+        }
       };
 
       syncText();
