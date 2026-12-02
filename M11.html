@@ -66,6 +66,31 @@ footer{color:var(--muted);font-size:.83rem;text-align:center;padding:8px}
     <button id="chooseKeep" disabled>Selecionar um trecho</button>
     <button id="chooseExclude" disabled>Excluir trechos</button>
     <button id="chooseRanges" disabled>Selecionar páginas ou intervalos</button>
+    <button id="chooseWhiten" disabled>Clarear fundo escaneado</button>
+  </div>
+  <div id="whitenPanel" hidden style="margin-top:14px;padding:14px;border:1px solid var(--line);border-radius:10px;background:#fbfcfb">
+    <strong>Clarear fundo de páginas escaneadas</strong>
+    <p class="help">Converte o papel amarelado em branco e transforma a página em tons de cinza, mantendo letras e imagens escuras. O original não será alterado.</p>
+    <div class="toolbar" style="margin-top:12px">
+      <label style="flex:1;min-width:220px">Intensidade do branco: <b id="whiteLevelLabel">220</b>
+        <input id="whiteLevel" type="range" min="170" max="245" value="220" style="display:block;width:100%">
+      </label>
+      <label>Resolução de saída
+        <select id="whiteScale" style="display:block;padding:9px;border:1px solid var(--line);border-radius:8px;font:inherit">
+          <option value="1.5">1,5× — arquivo menor</option>
+          <option value="2" selected>2× — recomendada</option>
+          <option value="2.5">2,5× — mais detalhada</option>
+        </select>
+      </label>
+    </div>
+    <label style="display:block;margin-top:10px">Páginas a tratar (máximo de 300 por arquivo; ex.: 1-300)
+      <input id="whitePages" type="text" value="1-300" style="display:block;width:100%;margin-top:5px;padding:10px;border:1px solid var(--line);border-radius:8px;font:inherit">
+    </label>
+    <div class="toolbar" style="margin-top:12px">
+      <button id="makeWhitePdf" class="primary">Criar PDF com fundo branco</button>
+      <button id="backToTools">Voltar às ferramentas</button>
+    </div>
+    <p class="help">O PDF resultante conterá somente as páginas indicadas. Para livros maiores, processe em partes. O tratamento rasteriza as páginas e remove a camada de texto/OCR pesquisável.</p>
   </div>
   <div id="editorControls" class="toolbar" hidden>
     <button id="startMode" disabled>Marcar início</button>
@@ -281,6 +306,18 @@ async function chooseTool(tool){
 $("chooseKeep").addEventListener("click",()=>chooseTool("keep"));
 $("chooseExclude").addEventListener("click",()=>chooseTool("exclude"));
 $("chooseRanges").addEventListener("click",()=>chooseTool("ranges"));
+$("chooseWhiten").addEventListener("click",()=>{
+ if(!pdf)return;
+ $("editorControls").hidden=true;$("rangeControls").hidden=true;$("outputControls").hidden=true;$("previewPanel").hidden=true;
+ $("whitenPanel").hidden=false;$("toolChooser").style.display="none";
+ $("instruction").textContent="Ajuste o nível de branco, escolha as páginas e gere uma cópia tratada.";
+ workStatus.textContent="Tratamento de fundo escaneado pronto. Escolha as páginas que deseja clarear.";
+});
+$("backToTools").addEventListener("click",()=>{
+ $("whitenPanel").hidden=true;$("toolChooser").style.display="flex";$("outputControls").hidden=false;
+});
+$("whiteLevel").addEventListener("input",()=>{$("whiteLevelLabel").textContent=$("whiteLevel").value;});
+$("makeWhitePdf").addEventListener("click",()=>makeWhiteBackgroundPdf());
 fileInput.addEventListener("change",async e=>{
  const file=e.target.files[0];if(!file)return;
  if(file.type!=="application/pdf"&&!file.name.toLowerCase().endsWith(".pdf")){statusEl.textContent="Selecione um arquivo PDF.";fileInput.value="";return;}
@@ -343,6 +380,8 @@ fileInput.addEventListener("change",async e=>{
   $("modeKeep").disabled=$("modeExclude").disabled=false;
   statusEl.textContent=file.name+" · "+pdf.numPages+" página(s) · limite seguro: "+Math.min(pdf.numPages,MAX_SAFE_PAGES)+" páginas por etapa";
   $("chooseKeep").disabled=$("chooseExclude").disabled=$("chooseRanges").disabled=false;
+  $("chooseWhiten").disabled=false;
+  $("whitePages").value="1-"+Math.min(pdf.numPages,MAX_SAFE_PAGES);
   $("toolChooser").style.display="flex";
   $("editorControls").hidden=true;$("rangeControls").hidden=true;$("outputControls").hidden=false;$("previewPanel").hidden=true;
   $("export").disabled=false;$("exportBooklet").disabled=false;
@@ -352,7 +391,68 @@ fileInput.addEventListener("change",async e=>{
   $("loadingOverlay").hidden=true;
   setTimeout(()=>setProgress(0,false),1800);
  }catch(err){console.error(err);statusEl.textContent="Não foi possível abrir o PDF: "+err.message;workStatus.textContent="O carregamento não foi concluído: "+err.message;pdf=null;originalPdfFile=null;$("loadingOverlay").hidden=true;setProgress(0,false);}
-});async function generateOriginalBooklet(){
+});async function makeWhiteBackgroundPdf(){
+ if(!pdf)return;
+ const rangesText=$("whitePages").value.trim();
+ let pages=[];
+ try{
+  if(!rangesText)throw new Error("Informe as páginas que deseja tratar.");
+  for(const part of rangesText.split(",")){
+   const m=part.trim().match(/^(\\d+)(?:\\s*-\\s*(\\d+))?$/);
+   if(!m)throw new Error("Intervalo inválido: "+part);
+   const first=Number(m[1]),last=Number(m[2]||m[1]);
+   if(first<1||last<first||last>pdf.numPages)throw new Error("O intervalo "+part.trim()+" está fora das páginas do documento (1-"+pdf.numPages+").");
+   for(let n=first;n<=last;n++)pages.push(n);
+  }
+  pages=[...new Set(pages)].sort((a,b)=>a-b);
+  if(pages.length>MAX_SAFE_PAGES)throw new Error("Trate no máximo "+MAX_SAFE_PAGES+" páginas por arquivo.");
+ }catch(err){workStatus.textContent=err.message;return;}
+ const button=$("makeWhitePdf");button.disabled=true;
+ setProgress(0);$("progress").classList.add("loading");
+ const threshold=Number($("whiteLevel").value),scale=Number($("whiteScale").value);
+ workStatus.textContent="Preparando o tratamento de "+pages.length+" página(s)…";
+ try{
+  if(!window.PDFLib)throw new Error("A biblioteca PDF não foi carregada. Verifique a conexão e tente novamente.");
+  const output=await PDFLib.PDFDocument.create();
+  for(let i=0;i<pages.length;i++){
+   const pageNum=pages[i],sourcePage=await pdf.getPage(pageNum);
+   const base=sourcePage.getViewport({scale:1});
+   const viewport=sourcePage.getViewport({scale});
+   const canvas=document.createElement("canvas");
+   canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
+   const ctx=canvas.getContext("2d",{willReadFrequently:true});
+   if(!ctx)throw new Error("Não foi possível criar a área de imagem da página "+pageNum+".");
+   ctx.fillStyle="#fff";ctx.fillRect(0,0,canvas.width,canvas.height);
+   await sourcePage.render({canvasContext:ctx,viewport,background:"rgb(255,255,255)"}).promise;
+   const image=ctx.getImageData(0,0,canvas.width,canvas.height),data=image.data;
+   const blackPoint=38,range=Math.max(1,threshold-blackPoint);
+   for(let p=0;p<data.length;p+=4){
+    const gray=Math.round(.299*data[p]+.587*data[p+1]+.114*data[p+2]);
+    const corrected=gray>=threshold?255:Math.max(0,Math.min(255,Math.round((gray-blackPoint)*255/range)));
+    data[p]=data[p+1]=data[p+2]=corrected;data[p+3]=255;
+   }
+   ctx.putImageData(image,0,0);
+   const encoded=canvas.toDataURL("image/jpeg",.92).split(",")[1];
+   const binary=atob(encoded),jpg=new Uint8Array(binary.length);
+   for(let k=0;k<binary.length;k++)jpg[k]=binary.charCodeAt(k);
+   const embedded=await output.embedJpg(jpg);
+   const outPage=output.addPage([base.width,base.height]);
+   outPage.drawImage(embedded,{x:0,y:0,width:base.width,height:base.height});
+   canvas.width=canvas.height=1;
+   sourcePage.cleanup();
+   setProgress((i+1)/pages.length*100);
+   workStatus.textContent="Tratando página "+pageNum+" ("+(i+1)+" de "+pages.length+")…";
+  }
+  const bytes=await output.save();
+  downloadPdfBytes(bytes,fileName+"-fundo-branco-p"+pages[0]+"-"+pages[pages.length-1]+".pdf");
+  workStatus.textContent="PDF tratado gerado: "+pages.length+" página(s). Confira o resultado antes de imprimir.";
+ }catch(err){
+  console.error(err);workStatus.textContent="Não foi possível tratar o PDF: "+err.message;
+ }finally{
+  button.disabled=false;$("progress").classList.remove("loading");setTimeout(()=>setProgress(0,false),1500);
+ }
+}
+async function generateOriginalBooklet(){
  if(pdf&&pdf.numPages>MAX_SAFE_PAGES){workStatus.textContent="Por segurança, o livreto direto está limitado a "+MAX_SAFE_PAGES+" páginas por etapa. O PDF original completo continua disponível para download intacto.";return;}
  $("export").disabled=$("exportBooklet").disabled=true;
  setProgress(10);workStatus.textContent="Lendo o PDF original e preparando o livreto…";
