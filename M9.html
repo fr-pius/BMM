@@ -506,6 +506,20 @@
         display: none !important;
       }
 
+      .print-sheet.single-pdf {
+        display: flex !important;
+        width: var(--print-w);
+        height: var(--print-h);
+        gap: 0;
+        justify-content: flex-start;
+        align-items: flex-start;
+      }
+
+      .print-sheet.single-pdf .print-card {
+        width: var(--print-w);
+        height: var(--print-h);
+      }
+
       * {
         -webkit-print-color-adjust: exact;
         print-color-adjust: exact;
@@ -565,6 +579,7 @@
       <div class="export-tools" style="margin-top:30px;padding-top:14px;border-top:1px solid #3b4358">
         <h2>Exportar imagens</h2>
         <button id="exportCardPng" type="button" style="width:100%;margin-top:8px">Exportar card selecionado em PNG</button>
+        <button id="exportCardPdf" type="button" style="width:100%;margin-top:8px">Exportar figurinha em PDF individual</button>
         <button id="exportDeckPng" type="button" style="width:100%;margin-top:8px">Exportar backup completo do deck (ZIP)</button>
         <p class="hint">O backup inclui PNG final, projeto editável e imagens originais de cada carta.</p>
       </div>
@@ -1576,23 +1591,26 @@
         });
       }
 
-      // Cria a mesma composição de carta usada pela folha de impressão.
-      // Tanto imprimir quanto exportar PNG partem deste mesmo elemento.
-      // A impressão recebe a mesma imagem rasterizada que a exportação PNG.
-      // Assim não há uma segunda composição HTML/CSS que possa divergir.
-      async function createPrintCard(imageUrl) {
+      // A impressão usa uma cópia do próprio DOM da pré-visualização,
+      // preservando a estrutura e as regras CSS do M9, sem rasterizar a carta.
+      async function createPrintCard() {
         const wrap = document.createElement('div');
         wrap.className = 'print-card';
-        const image = document.createElement('img');
-        image.alt = 'Figurinha para impressão';
-        image.src = imageUrl;
-        image.draggable = false;
-        if (image.decode) {
-          try { await image.decode(); } catch (_) {}
-        } else {
-          await waitForImage(image);
-        }
-        wrap.appendChild(image);
+        const clone = card.cloneNode(true);
+        clone.removeAttribute('id');
+        clone.querySelectorAll('[id]').forEach(el => el.removeAttribute('id'));
+        clone.classList.remove('selected');
+        clone.style.setProperty('box-shadow', 'none', 'important');
+        clone.querySelectorAll('.txt').forEach(el => {
+          el.classList.remove('selected');
+          el.style.setProperty('border-color', 'transparent', 'important');
+          el.style.setProperty('background', 'transparent', 'important');
+        });
+        clone.querySelectorAll('.handle').forEach(el => {
+          el.style.setProperty('display', 'none', 'important');
+        });
+        wrap.appendChild(clone);
+        await Promise.all([...clone.querySelectorAll('img')].map(waitForImage));
         return wrap;
       }
 
@@ -2095,20 +2113,19 @@
         $('status').textContent = 'Textos e posições padrão restaurados.';
       };
 
-      let printImageUrl = null;
       async function makePrint() {
         const sheet = $('printSheet');
+        sheet.classList.remove('single-pdf');
         sheet.replaceChildren();
-        if (printImageUrl) URL.revokeObjectURL(printImageUrl);
-        const pngBytes = await captureCardPng();
-        printImageUrl = URL.createObjectURL(new Blob([pngBytes], { type: 'image/png' }));
 
         const w = Number(val('cardSize'));
         const h = w * 1.4;
+        document.documentElement.style.setProperty('--print-w', w + 'cm');
+        document.documentElement.style.setProperty('--print-h', h + 'cm');
         const cols = 2;
         const rows = Math.max(1, Math.floor(27 / (h + 0.5)));
         for (let i = 0; i < cols * rows; i++) {
-          sheet.appendChild(await createPrintCard(printImageUrl));
+          sheet.appendChild(await createPrintCard());
         }
         if (document.fonts && document.fonts.ready) await document.fonts.ready;
         await new Promise(resolve => requestAnimationFrame(() =>
@@ -2128,6 +2145,49 @@
           $('status').textContent = 'Não foi possível preparar a impressão: ' +
             (error?.message || 'erro desconhecido.');
         } finally {
+          button.disabled = false;
+        }
+      };
+
+      $('exportCardPdf').onclick = async () => {
+        const button = $('exportCardPdf');
+        const sheet = $('printSheet');
+        let pageStyle = null;
+        button.disabled = true;
+        $('status').textContent = 'Preparando o PDF individual da figurinha…';
+        try {
+          await refreshCardView('');
+          sheet.replaceChildren();
+          const w = Number(val('cardSize'));
+          const h = w * 1.4;
+          if (![6.3, 7.5, 8, 9].includes(w)) {
+            throw new Error('Selecione uma dimensão válida para a figurinha.');
+          }
+          document.documentElement.style.setProperty('--print-w', w + 'cm');
+          document.documentElement.style.setProperty('--print-h', h + 'cm');
+          sheet.classList.add('single-pdf');
+          sheet.appendChild(await createPrintCard());
+
+          // O navegador gera o PDF a partir do DOM e das CSS do próprio M9.
+          // O tamanho de página é o tamanho físico selecionado para a figurinha.
+          pageStyle = document.createElement('style');
+          pageStyle.id = 'm9-single-pdf-page';
+          pageStyle.textContent = '@page { size: ' + w + 'cm ' + h + 'cm; margin: 0; }';
+          document.head.appendChild(pageStyle);
+
+          if (document.fonts && document.fonts.ready) await document.fonts.ready;
+          await new Promise(resolve => requestAnimationFrame(() =>
+            requestAnimationFrame(resolve)));
+          $('status').textContent = 'Na janela de impressão, escolha “Salvar como PDF”.';
+          window.print();
+          $('status').textContent = 'PDF individual preparado. Selecione “Salvar como PDF” na janela de impressão.';
+        } catch (error) {
+          $('status').textContent = 'Não foi possível preparar o PDF: ' +
+            (error?.message || 'erro desconhecido.');
+        } finally {
+          sheet.classList.remove('single-pdf');
+          sheet.replaceChildren();
+          if (pageStyle) pageStyle.remove();
           button.disabled = false;
         }
       };
