@@ -1634,10 +1634,19 @@
 
           card.style.setProperty('box-shadow', 'none', 'important');
           textElements.forEach(el => {
+            // Congela a caixa nas coordenadas reais calculadas pelo navegador.
+            // O html2canvas pode interpretar translate(-50%, -50%) com arredondamento
+            // diferente; usar os limites medidos evita esse desvio no PNG.
+            const textRect = el.getBoundingClientRect();
             el.classList.remove('selected');
             el.querySelectorAll('.handle').forEach(handle => {
               handle.style.setProperty('display', 'none', 'important');
             });
+            el.style.setProperty('left', (textRect.left - cardRect.left) + 'px', 'important');
+            el.style.setProperty('top', (textRect.top - cardRect.top) + 'px', 'important');
+            el.style.setProperty('width', textRect.width + 'px', 'important');
+            el.style.setProperty('height', textRect.height + 'px', 'important');
+            el.style.setProperty('transform', 'none', 'important');
             el.style.setProperty('border-color', 'transparent', 'important');
             el.style.setProperty('background', 'transparent', 'important');
           });
