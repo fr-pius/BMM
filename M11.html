@@ -213,12 +213,14 @@ async function makePdfFromJpgs(){
  }catch(err){console.error(err);status.textContent="Não foi possível criar o PDF: "+err.message;}
  finally{button.disabled=!selectedJpgFiles.length;}
 }
+const MAX_JPG_PAGES=150;
 let selectedJpgFiles=[];
 function setJpgSelection(fileList,fromFolder){
- selectedJpgFiles=Array.from(fileList||[]).filter(f=>/\.jpe?g$/i.test(f.name)||f.type==="image/jpeg");
- selectedJpgFiles.sort((a,b)=>(a.webkitRelativePath||a.name).localeCompare(b.webkitRelativePath||b.name,"pt-BR",{numeric:true,sensitivity:"base"}));
+ const allJpgFiles=Array.from(fileList||[]).filter(f=>/\.jpe?g$/i.test(f.name)||f.type==="image/jpeg");
+ allJpgFiles.sort((a,b)=>(a.webkitRelativePath||a.name).localeCompare(b.webkitRelativePath||b.name,"pt-BR",{numeric:true,sensitivity:"base"}));
+ selectedJpgFiles=allJpgFiles.slice(0,MAX_JPG_PAGES);
  $("jpgFileList").textContent=selectedJpgFiles.map((f,i)=>(i+1)+". "+(f.webkitRelativePath||f.name)).join("\n");
- $("jpgStatus").textContent=selectedJpgFiles.length+" JPG(s) "+(fromFolder?"encontrado(s) na pasta":"selecionado(s)")+(selectedJpgFiles.length?", ordenados pelo nome.":".");
+ $("jpgStatus").textContent=selectedJpgFiles.length+" JPG(s) "+(fromFolder?"encontrado(s) na pasta":"selecionado(s)")+(allJpgFiles.length>MAX_JPG_PAGES?" — limite de "+MAX_JPG_PAGES+" imagens: serão usadas as primeiras, em ordem alfabética/natural.":selectedJpgFiles.length?", ordenados pelo nome.":".");
  $("makeJpgPdf").disabled=!selectedJpgFiles.length;
 }
 $("jpgFiles").addEventListener("change",()=>setJpgSelection($("jpgFiles").files,false));
