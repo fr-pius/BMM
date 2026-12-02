@@ -298,18 +298,37 @@ fileInput.addEventListener("change",async e=>{
   setLoadingProgress("Lendo somente os blocos necessários do PDF…");
   await new Promise(resolve=>requestAnimationFrame(resolve));
   const rangeTransport=new pdfjsLib.PDFDataRangeTransport(file.size,null);
+  let bytesRead=0,rangeCount=0,rangeFailed=false;
   rangeTransport.requestDataRange=(begin,end)=>{
+   const timer=setTimeout(()=>{
+    if(rangeFailed)return;
+    rangeFailed=true;
+    const message="A leitura do PDF está parada ao solicitar um bloco do arquivo. O navegador não conseguiu concluir a abertura deste documento de 0,9 GB.";
+    statusEl.textContent=message;
+    workStatus.textContent=message+" Tente uma cópia menor ou dividir o PDF em partes.";
+    $("loadingOverlay").hidden=true;
+   },45000);
    file.slice(begin,end).arrayBuffer().then(buffer=>{
-    rangeTransport.onDataRange(begin,new Uint8Array(buffer));
+    clearTimeout(timer);
+    if(rangeFailed)return;
+    const data=new Uint8Array(buffer);
+    bytesRead+=data.byteLength;rangeCount++;
+    $("loadingMessage").textContent="Lendo blocos do PDF… "+(bytesRead/1024/1024).toFixed(1)+" MB recebidos";
+    workStatus.textContent="Leitura por blocos: "+(bytesRead/1024/1024).toFixed(1)+" MB · "+rangeCount+" bloco(s)";
+    rangeTransport.onDataRange(begin,data);
    }).catch(error=>{
+    clearTimeout(timer);rangeFailed=true;
     console.error("Falha ao ler bloco do PDF",error);
-    workStatus.textContent="Erro ao ler parte do PDF: "+error.message;
+    const message="Erro ao ler parte do PDF: "+error.message;
+    statusEl.textContent=message;workStatus.textContent=message;
+    $("loadingOverlay").hidden=true;
    });
   };
   // Libera o transporte de intervalos para que o PDF.js possa iniciar as solicitações de blocos.
   rangeTransport.transportReady();
   const loadingTask=pdfjsLib.getDocument({range:rangeTransport,length:file.size,rangeChunkSize:65536,disableStream:true,disableAutoFetch:true});
   pdf=await loadingTask.promise;
+  if(rangeFailed)throw new Error("A leitura de um bloco do arquivo falhou ou expirou.");
   start={page:1,y:0};end={page:pdf.numPages,y:1};operation="original";exclusions=[];customRanges=[];$("customRanges").value="";
   $("startMode").disabled=$("endMode").disabled=$("reset").disabled=false;
   $("modeKeep").disabled=$("modeExclude").disabled=false;
