@@ -322,6 +322,7 @@ fileInput.addEventListener("change",async e=>{
  const file=e.target.files[0];if(!file)return;
  if(file.type!=="application/pdf"&&!file.name.toLowerCase().endsWith(".pdf")){statusEl.textContent="Selecione um arquivo PDF.";fileInput.value="";return;}
  pdf=null;originalPdfFile=file;
+ $("toolChooser").style.display="flex";$("whitenPanel").hidden=true;$("chooseWhiten").disabled=true;
  $("chooseKeep").disabled=$("chooseExclude").disabled=$("chooseRanges").disabled=true;
  $("export").disabled=$("exportBooklet").disabled=true;
  $("outputControls").hidden=true;$("previewPanel").hidden=true;
