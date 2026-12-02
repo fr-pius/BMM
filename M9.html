@@ -1583,7 +1583,8 @@
       }
 
       async function captureCardPng() {
-        // Sincroniza a dimensão selecionada antes de medir e capturar a carta.
+        // Captura o cartão real da pré-visualização, sem criar clone nem recalcular
+        // coordenadas. Apenas retiramos temporariamente os elementos de edição.
         syncSize();
         const widthCm = Number(val('cardSize'));
         const heightCm = widthCm * 1.4;
@@ -1601,55 +1602,49 @@
         await Promise.all([...card.querySelectorAll('img')].map(waitForImage));
         if (document.fonts && document.fonts.ready) await document.fonts.ready;
 
-        // Usa a mesma estrutura HTML/CSS da folha de impressão, sem redesenhar
-        // moldura, ilustração ou textos em Canvas manual.
-        const wrap = createPrintCard();
-        wrap.style.cssText = [
-          'position:fixed',
-          'left:-100000px',
-          'top:0',
-          'width:' + widthCm + 'cm',
-          'height:' + heightCm + 'cm',
-          'overflow:hidden',
-          'background:transparent',
-          'z-index:-1'
-        ].join(';');
-
-        const clone = wrap.querySelector('.card');
-        if (!clone) throw new Error('Não foi possível preparar a composição de impressão.');
-        clone.style.setProperty('width', '100%', 'important');
-        clone.style.setProperty('height', '100%', 'important');
-        clone.style.setProperty('box-shadow', 'none', 'important');
-
-        // A folha de impressão também elimina os contornos de edição.
-        clone.querySelectorAll('.txt').forEach(el => {
-          el.style.setProperty('border-color', 'transparent', 'important');
-          el.style.setProperty('background', 'transparent', 'important');
-        });
-        clone.querySelectorAll('.handle').forEach(el => el.remove());
-
-        // Incorpora as imagens para que a captura não seja bloqueada por CORS.
-        for (const img of clone.querySelectorAll('img')) {
-          const original = [...card.querySelectorAll('img')].find(source =>
-            source.className === img.className
-          );
-          if (!original) continue;
-          const dataUrl = await imageToDataUrl(original);
-          img.removeAttribute('srcset');
-          img.removeAttribute('sizes');
-          img.src = dataUrl;
-          if (img.decode) await img.decode();
+        const cardRect = card.getBoundingClientRect();
+        if (!cardRect.width || !cardRect.height) {
+          throw new Error('A pré-visualização está sem dimensões. Atualize a carta e tente novamente.');
         }
 
-        document.body.appendChild(wrap);
+        const oldCardStyle = card.getAttribute('style');
+        const textElements = [...card.querySelectorAll('.txt')];
+        const oldTextStates = textElements.map(el => ({
+          el,
+          style: el.getAttribute('style'),
+          className: el.className
+        }));
+        const imageStates = [];
         try {
-          await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-          const rect = wrap.getBoundingClientRect();
-          if (!rect.width || !rect.height) {
-            throw new Error('A composição de impressão ficou sem dimensões. Atualize a carta e tente novamente.');
+          // Incorpora imagens remotas temporariamente para evitar bloqueio CORS.
+          for (const img of card.querySelectorAll('img')) {
+            const dataUrl = await imageToDataUrl(img);
+            if (!dataUrl) continue;
+            imageStates.push({
+              img,
+              src: img.getAttribute('src'),
+              srcset: img.getAttribute('srcset'),
+              sizes: img.getAttribute('sizes')
+            });
+            img.removeAttribute('srcset');
+            img.removeAttribute('sizes');
+            img.src = dataUrl;
+            if (img.decode) await img.decode();
           }
 
-          const canvas = await window.html2canvas(wrap, {
+          card.style.setProperty('box-shadow', 'none', 'important');
+          textElements.forEach(el => {
+            el.classList.remove('selected');
+            el.querySelectorAll('.handle').forEach(handle => {
+              handle.style.setProperty('display', 'none', 'important');
+            });
+            el.style.setProperty('border-color', 'transparent', 'important');
+            el.style.setProperty('background', 'transparent', 'important');
+          });
+
+          await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+          const rect = card.getBoundingClientRect();
+          const canvas = await window.html2canvas(card, {
             backgroundColor: null,
             scale: pixelWidth / rect.width,
             width: rect.width,
@@ -1657,14 +1652,15 @@
             useCORS: true,
             allowTaint: false,
             logging: false,
-            imageTimeout: 15000
+            imageTimeout: 15000,
+            scrollX: 0,
+            scrollY: 0
           });
 
           if (!canvas.width || !canvas.height) {
-            throw new Error('A captura da carta ficou vazia.');
+            throw new Error('A captura da pré-visualização ficou vazia.');
           }
 
-          // Normaliza exatamente as dimensões físicas escolhidas a 300 dpi.
           if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
             const normalized = document.createElement('canvas');
             normalized.width = pixelWidth;
@@ -1681,7 +1677,21 @@
 
           return await addPngDpi(canvas, pixelWidth, pixelHeight, widthCm, heightCm);
         } finally {
-          wrap.remove();
+          if (oldCardStyle === null) card.removeAttribute('style');
+          else card.setAttribute('style', oldCardStyle);
+          oldTextStates.forEach(({el, style, className}) => {
+            el.className = className;
+            if (style === null) el.removeAttribute('style');
+            else el.setAttribute('style', style);
+          });
+          imageStates.forEach(({img, src, srcset, sizes}) => {
+            if (src === null) img.removeAttribute('src');
+            else img.setAttribute('src', src);
+            if (srcset === null) img.removeAttribute('srcset');
+            else img.setAttribute('srcset', srcset);
+            if (sizes === null) img.removeAttribute('sizes');
+            else img.setAttribute('sizes', sizes);
+          });
         }
       }
 
