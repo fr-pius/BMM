@@ -83,14 +83,14 @@ footer{color:var(--muted);font-size:.83rem;text-align:center;padding:8px}
         </select>
       </label>
     </div>
-    <label style="display:block;margin-top:10px">Páginas a tratar (máximo de 300 por arquivo; ex.: 1-300)
+    <label style="display:block;margin-top:10px">Páginas a tratar (máximo de 100 por arquivo; ex.: 1-100)
       <input id="whitePages" type="text" value="1-300" style="display:block;width:100%;margin-top:5px;padding:10px;border:1px solid var(--line);border-radius:8px;font:inherit">
     </label>
     <div class="toolbar" style="margin-top:12px">
       <button id="makeWhitePdf" class="primary">Criar PDF com fundo branco</button>
       <button id="backToTools">Voltar às ferramentas</button>
     </div>
-    <p class="help">O PDF resultante conterá somente as páginas indicadas. Para livros maiores, processe em partes. O tratamento rasteriza as páginas e remove a camada de texto/OCR pesquisável.</p>
+    <p class="help">O PDF resultante conterá somente as páginas indicadas. Para livros maiores, processe em partes de até 100 páginas. O tratamento rasteriza as páginas e remove a camada de texto/OCR pesquisável.</p>
   </div>
   <div id="editorControls" class="toolbar" hidden>
     <button id="startMode" disabled>Marcar início</button>
@@ -405,7 +405,7 @@ fileInput.addEventListener("change",async e=>{
    for(let n=first;n<=last;n++)pages.push(n);
   }
   pages=[...new Set(pages)].sort((a,b)=>a-b);
-  if(pages.length>MAX_SAFE_PAGES)throw new Error("Trate no máximo "+MAX_SAFE_PAGES+" páginas por arquivo.");
+  if(pages.length>100)throw new Error("Trate no máximo 100 páginas por arquivo para evitar consumo excessivo de memória.");
  }catch(err){workStatus.textContent=err.message;return;}
  const button=$("makeWhitePdf");button.disabled=true;
  setProgress(0);$("progress").classList.add("loading");
