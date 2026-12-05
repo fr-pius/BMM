@@ -740,11 +740,13 @@
         const rare = /(?:^|\/)rara\.png(?:[?#].*)?$/i.test(String(source || ''));
         const positions = rare
           ? {
-              vNumber: { x: 14.5, y: 7.7 },
-              vDate: { x: 84.7, y: 7.7 },
-              vTitle: { x: 50, y: 74.8 },
-              vDescription: { x: 50, y: 85.0 },
-              vBriefDescription: { x: 50, y: 95.0 }
+              // Centros recalculados a partir das áreas úteis da moldura rara
+              // sem os cristais centrais. Coordenadas percentuais da carta.
+              vNumber: { x: 14.5, y: 8.0 },
+              vDate: { x: 83.3, y: 8.0 },
+              vTitle: { x: 50.0, y: 74.2 },
+              vDescription: { x: 50.0, y: 83.8 },
+              vBriefDescription: { x: 50.0, y: 93.4 }
             }
           : {
               vNumber: { x: 14.5, y: 7.7 },
