@@ -1086,9 +1086,13 @@
 
         probe.remove();
 
-        // A pequena folga evita que arredondamentos do navegador causem corte.
-        el.style.fontSize = (best * 0.97 / card.clientWidth * 100) + 'cqw';
-        el.style.padding = '0.20cqw 0.35cqw';
+        // Grava o resultado em pixels, não em cqw.
+        // A pré-visualização e o SVG foreignObject da exportação passam, assim,
+        // a receber exatamente o mesmo tamanho calculado, sem reinterpretar
+        // unidades de container query durante a captura.
+        el.style.fontSize = (best * 0.97) + 'px';
+        el.style.padding = (card.clientWidth * 0.002) + 'px ' +
+          (card.clientWidth * 0.0035) + 'px';
         el.style.display = 'grid';
         el.style.placeItems = 'center';
         el.style.textAlign = 'center';
@@ -1661,17 +1665,6 @@
             el.querySelectorAll('.handle').forEach(handle => {
               handle.style.setProperty('display', 'none', 'important');
             });
-          });
-
-          // Congela em pixels o tamanho já calculado pelo navegador na pré-visualização.
-          // As unidades cqw podem ser interpretadas de modo diferente pelo foreignObject
-          // usado na captura, reduzindo especialmente as caixas superiores (data e nome).
-          ['vDate', 'vChild'].forEach(id => {
-            const el = $(id);
-            if (el) {
-              const previewFontSize = getComputedStyle(el).fontSize;
-              el.style.setProperty('font-size', previewFontSize, 'important');
-            }
           });
 
           await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
