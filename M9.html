@@ -734,6 +734,37 @@
         vChild: { x: 50, y: 5.8, w: 52, h: 3.5, align: 'center' }
       };
 
+      // Cada moldura possui um perfil próprio para os centros das caixas.
+      // A caixa do nome da criança é deliberadamente comum a todas as molduras.
+      function setFrameProfile(source, apply = true) {
+        const rare = /(?:^|\/)rara\.png(?:[?#].*)?$/i.test(String(source || ''));
+        const positions = rare
+          ? {
+              vNumber: { x: 14.5, y: 7.7 },
+              vDate: { x: 84.7, y: 7.7 },
+              vTitle: { x: 50, y: 74.8 },
+              vDescription: { x: 50, y: 85.0 },
+              vBriefDescription: { x: 50, y: 95.0 }
+            }
+          : {
+              vNumber: { x: 14.5, y: 7.7 },
+              vDate: { x: 84.7, y: 7.7 },
+              vTitle: { x: 50, y: 76.2 },
+              vDescription: { x: 50, y: 84.3 },
+              vBriefDescription: { x: 50, y: 93.0 }
+            };
+
+        for (const [id, position] of Object.entries(positions)) {
+          defaults[id].x = position.x;
+          defaults[id].y = position.y;
+          if (apply) {
+            const el = $(id);
+            const current = geometry(el);
+            applyGeom(el, { ...current, ...position });
+          }
+        }
+      }
+
       const labelNames = {
         vNumber: 'Número',
         vTitle: 'Título',
@@ -1164,6 +1195,7 @@
             target.src = reader.result;
             if (which === 'frame') {
               frameData = reader.result;
+              setFrameProfile('');
             } else {
               artData = reader.result;
               detectArtBg(artData);
@@ -1178,6 +1210,7 @@
       loadFile($('artUpload'), art, 'art');
 
       $('frameChoice').addEventListener('change', () => {
+        setFrameProfile($('frameChoice').value);
         if (!$('frameChoice').value) {
           frame.removeAttribute('src');
           document.documentElement.style.setProperty('--frame-bg', 'transparent');
@@ -1319,14 +1352,17 @@
         }
 
         if (data.frameData) {
+          setFrameProfile('');
           frameData = data.frameData;
           frame.src = frameData;
           $('frameChoice').value = '';
         } else if (data.framePath) {
           $('frameChoice').value = data.framePath;
+          setFrameProfile(data.framePath);
           frameData = '';
           frame.src = data.framePath;
         } else {
+          setFrameProfile('');
           frame.removeAttribute('src');
           document.documentElement.style.setProperty('--frame-bg', 'transparent');
           frameData = '';
@@ -2109,6 +2145,7 @@
 
         $('cardSize').value = '7.5';
         $('frameChoice').value = '';
+        setFrameProfile('');
         frame.removeAttribute('src');
         document.documentElement.style.setProperty('--frame-bg', 'transparent');
         art.removeAttribute('src');
