@@ -362,6 +362,27 @@
       font-weight: 750;
     }
 
+    /* Caixas diagonais nos cantos inferiores, com leitura da esquerda para a direita. */
+    .corner-left {
+      left: 23%;
+      top: 94%;
+      transform: translate(-50%, -50%) rotate(12deg);
+      width: 34%;
+      height: 4.5%;
+      font-size: 2.4cqw;
+      font-weight: 750;
+    }
+
+    .corner-right {
+      left: 77%;
+      top: 94%;
+      transform: translate(-50%, -50%) rotate(-12deg);
+      width: 34%;
+      height: 4.5%;
+      font-size: 2.4cqw;
+      font-weight: 750;
+    }
+
     .editor-help {
       max-width: 600px;
       text-align: center;
@@ -601,6 +622,8 @@
           <div class="txt brief-description" id="vBriefDescription" data-field="briefDescription">Breve descrição.<span class="handle"></span></div>
           <div class="txt receipt-date" id="vDate" data-field="date">16/10/2026<span class="handle"></span></div>
           <div class="txt child" id="vChild" data-field="child">Nome da criança<span class="handle"></span></div>
+          <div class="txt corner-left" id="vCornerLeft" data-field="cornerLeft"><span class="handle"></span></div>
+          <div class="txt corner-right" id="vCornerRight" data-field="cornerRight"><span class="handle"></span></div>
           <img id="frame" class="frame" alt="Moldura decorativa">
         </div>
       </div>
@@ -635,6 +658,11 @@
           <input id="child" value="Nome da criança" maxlength="35">
         </div>
       </div>
+
+      <label for="cornerLeft">Texto do canto inferior esquerdo</label>
+      <input id="cornerLeft" value="" maxlength="60" placeholder="Texto opcional">
+      <label for="cornerRight">Texto do canto inferior direito</label>
+      <input id="cornerRight" value="" maxlength="60" placeholder="Texto opcional">
 
       <h2>Meus Decks</h2>
       <a href="album.html" style="display:block;margin:8px 0 14px;padding:10px 12px;border:1px solid #8e7444;border-radius:8px;background:#29263a;color:#f5d99a;text-align:center;text-decoration:none;font-weight:700">Abrir álbum virtual ↗</a>
@@ -690,6 +718,10 @@
             <label for="boxH">Altura (%)</label>
             <input id="boxH" type="number" min="1" max="100" step="0.5" disabled>
           </div>
+          <div>
+            <label for="boxAngle">Inclinação (°)</label>
+            <input id="boxAngle" type="number" min="-45" max="45" step="0.5" disabled>
+          </div>
         </div>
 
         <p class="hint">A fonte e as quebras de linha são ajustadas automaticamente para usar o maior tamanho que caiba no espaço disponível.</p>
@@ -714,7 +746,7 @@
   <script>
     (() => {
       const $ = id => document.getElementById(id);
-      const fields = ['number', 'title', 'description', 'briefDescription', 'date', 'child'];
+      const fields = ['number', 'title', 'description', 'briefDescription', 'date', 'child', 'cornerLeft', 'cornerRight'];
       const card = $('card');
       const frame = $('frame');
       const art = $('art');
@@ -730,8 +762,10 @@
         vTitle: { x: 50, y: 76.2, w: 60, h: 5, align: 'center' },
         vDescription: { x: 50, y: 84.3, w: 76, h: 8, align: 'center' },
         vBriefDescription: { x: 50, y: 93, w: 76, h: 4.5, align: 'center' },
-        vDate: { x: 84.7, y: 7.7, w: 22, h: 5, align: 'center' },
-        vChild: { x: 50, y: 5.8, w: 52, h: 3.5, align: 'center' }
+        vDate: { x: 84.7, y: 7.7, w: 22, h: 5, angle: 0, align: 'center' },
+        vChild: { x: 50, y: 5.8, w: 52, h: 3.5, angle: 0, align: 'center' },
+        vCornerLeft: { x: 23, y: 94, w: 34, h: 4.5, angle: 12, align: 'center' },
+        vCornerRight: { x: 77, y: 94, w: 34, h: 4.5, angle: -12, align: 'center' }
       };
 
       // Cada moldura possui um perfil próprio para os centros das caixas.
@@ -773,7 +807,9 @@
         vDescription: 'Breve explicação',
         vBriefDescription: 'Breve descrição',
         vDate: 'Data de recebimento',
-        vChild: 'Nome'
+        vChild: 'Nome',
+        vCornerLeft: 'Texto do canto inferior esquerdo',
+        vCornerRight: 'Texto do canto inferior direito'
       };
 
       function val(id) {
@@ -1027,6 +1063,8 @@
           y: defaults[el.id].y,
           w: el.offsetWidth / card.clientWidth * 100,
           h: el.offsetHeight / card.clientHeight * 100,
+          angle: Number.isFinite(parseFloat(el.dataset.angle))
+            ? parseFloat(el.dataset.angle) : (defaults[el.id].angle || 0),
           align: 'center'
         };
       }
@@ -1037,7 +1075,9 @@
         const fixed = defaults[el.id];
         el.style.left = fixed.x + '%';
         el.style.top = fixed.y + '%';
-        el.style.transform = 'translate(-50%, -50%)';
+        const angle = Number.isFinite(Number(g.angle)) ? Number(g.angle) : (fixed.angle || 0);
+        el.dataset.angle = String(angle);
+        el.style.transform = 'translate(-50%, -50%) rotate(' + angle + 'deg)';
         el.style.width = g.w + '%';
         el.style.height = g.h + '%';
         el.style.right = 'auto';
@@ -1050,15 +1090,14 @@
       function fitFontToBox(el) {
         if (!el || !card.clientWidth) return;
 
-        const rect = el.getBoundingClientRect();
-        if (!rect.width || !rect.height) return;
+        if (!el.offsetWidth || !el.offsetHeight) return;
 
         const style = getComputedStyle(el);
         const px = value => parseFloat(value) || 0;
         const borderX = px(style.borderLeftWidth) + px(style.borderRightWidth);
         const borderY = px(style.borderTopWidth) + px(style.borderBottomWidth);
-        const boxWidth = Math.max(1, rect.width - borderX);
-        const boxHeight = Math.max(1, rect.height - borderY);
+        const boxWidth = Math.max(1, el.offsetWidth - borderX);
+        const boxHeight = Math.max(1, el.offsetHeight - borderY);
         const text = Array.from(el.childNodes)
           .filter(node => node.nodeType === Node.TEXT_NODE)
           .map(node => node.textContent)
@@ -1141,12 +1180,13 @@
           ? 'Caixa selecionada: ' + labelNames[selected.id]
           : 'Nenhuma caixa selecionada';
 
-        ['boxW', 'boxH'].forEach(id => $(id).disabled = !on);
+        ['boxW', 'boxH', 'boxAngle'].forEach(id => $(id).disabled = !on);
 
         if (on) {
           const g = geometry(selected);
           $('boxW').value = g.w.toFixed(1);
           $('boxH').value = g.h.toFixed(1);
+          $('boxAngle').value = g.angle.toFixed(1);
         }
       }
 
@@ -1156,6 +1196,7 @@
         const g = geometry(selected);
         g.w = clamp(+$('boxW').value, 2, 100);
         g.h = clamp(+$('boxH').value, 1, 100);
+        g.angle = clamp(+$('boxAngle').value, -45, 45);
         g.x = defaults[selected.id].x;
         g.y = defaults[selected.id].y;
         g.align = 'center';
@@ -1173,7 +1214,7 @@
         if (el) choose(el);
       });
 
-      ['boxW', 'boxH'].forEach(id => $(id).addEventListener('input', updateSelected));
+      ['boxW', 'boxH', 'boxAngle'].forEach(id => $(id).addEventListener('input', updateSelected));
 
       $('deselect').onclick = () => choose(null);
 
@@ -1241,7 +1282,7 @@
 
         return {
           format: 'BMM-card-layout',
-          version: 3,
+          version: 4,
           name: val('layoutName'),
           cardSize: val('cardSize'),
           artBg: val('artBg'),
@@ -1291,8 +1332,10 @@
             w <= 0 || h <= 0 || w > 100 || h > 100) return null;
 
         const font = read('font', 'maxFont', 'fontCqw');
+        const angle = read('angle', 'rotation', 'rotate');
         return {
           x, y, w, h,
+          angle: Number.isFinite(angle) ? clamp(angle, -45, 45) : 0,
           font: Number.isFinite(font) ? clamp(font, 0.8, 12) : 2.5,
           align: 'center'
         };
@@ -1300,7 +1343,7 @@
 
       function resetTextBoxGeometry() {
         document.querySelectorAll('.txt').forEach(el => {
-          ['left', 'top', 'width', 'height', 'right', 'bottom',
+          ['left', 'top', 'width', 'height', 'right', 'bottom', 'transform',
            'font-size', 'text-align', 'display', 'visibility', 'opacity']
             .forEach(property => el.style.removeProperty(property));
         });
@@ -2136,7 +2179,9 @@
           description: 'Reconhece a participação atenta e respeitosa na celebração da Santa Missa.',
           briefDescription: 'Breve descrição.',
           date: '16/10/2026',
-          child: 'Nome da criança'
+          child: 'Nome da criança',
+          cornerLeft: '',
+          cornerRight: ''
         };
 
         fields.forEach(id => {
