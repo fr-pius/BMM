@@ -725,6 +725,7 @@
 
         <p class="hint">A fonte e as quebras de linha são ajustadas automaticamente para usar o maior tamanho que caiba no espaço disponível.</p>
         <div class="actions">
+          <button id="applyBox" class="primary" disabled>Aplicar</button>
           <button id="deselect">Desselecionar</button>
           <button id="resetBox">Restaurar caixa</button>
         </div>
@@ -1180,6 +1181,7 @@
           : 'Nenhuma caixa selecionada';
 
         ['boxW', 'boxH', 'boxAngle'].forEach(id => $(id).disabled = !on);
+        $('applyBox').disabled = !on;
 
         if (on) {
           const g = geometry(selected);
@@ -1192,10 +1194,23 @@
       function updateSelected() {
         if (!selected) return;
 
+        const widthValue = $('boxW').value.trim();
+        const heightValue = $('boxH').value.trim();
+        const angleValue = $('boxAngle').value.trim();
+
+        // Não aplicar campos vazios ou incompletos: o usuário pode apagar
+        // e redigitar cada número livremente antes de confirmar.
+        if (widthValue === '' || heightValue === '' || angleValue === '') return;
+
+        const w = Number(widthValue);
+        const h = Number(heightValue);
+        const angle = Number(angleValue);
+        if (!Number.isFinite(w) || !Number.isFinite(h) || !Number.isFinite(angle)) return;
+
         const g = geometry(selected);
-        g.w = clamp(+$('boxW').value, 2, 100);
-        g.h = clamp(+$('boxH').value, 1, 100);
-        g.angle = clamp(+$('boxAngle').value, -90, 90);
+        g.w = clamp(w, 2, 100);
+        g.h = clamp(h, 1, 100);
+        g.angle = clamp(angle, -90, 90);
         g.x = defaults[selected.id].x;
         g.y = defaults[selected.id].y;
         g.align = 'center';
@@ -1213,7 +1228,7 @@
         if (el) choose(el);
       });
 
-      ['boxW', 'boxH', 'boxAngle'].forEach(id => $(id).addEventListener('input', updateSelected));
+      $('applyBox').addEventListener('click', updateSelected);
 
       $('deselect').onclick = () => choose(null);
 
