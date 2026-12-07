@@ -1433,7 +1433,10 @@
       function applySavedTextBoxes(boxes, layoutVersion = 1) {
         if (!boxes || typeof boxes !== 'object') return;
         document.querySelectorAll('.txt').forEach(el => {
-          if (el.id === 'vDate' && layoutVersion < 2) return;
+          // A posição da data é controlada pelo perfil atual da moldura.
+          // Não restaura a coordenada antiga gravada no deck, para que cards
+          // antigos recebam a correção sem alterar as demais caixas.
+          if (el.id === 'vDate') return;
           const field = el.dataset.field || '';
           const cap = field ? field[0].toUpperCase() + field.slice(1) : '';
           const saved = boxes[el.id] || (field && boxes[field]) ||
