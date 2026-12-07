@@ -2267,13 +2267,15 @@
 
       // Publicação individual: usa o mesmo pacote de backup e a mesma captura
       // do M9, mas inclui somente a carta escolhida no deck.
+      // Publicação individual: exporta o estado atual do editor, sem exigir
+      // que a carta tenha sido previamente salva em Meus Decks.
       $('exportCardAlbum').onclick = async () => {
-        const deckName = $('deckSelect').value;
-        const cardName = $('deckCardSelect').value;
+        const deckName = val('deckName').trim();
+        const cardName = val('deckCardName').trim() || val('layoutName').trim();
         const button = $('exportCardAlbum');
         if (!deckName || !cardName) {
-          showDownloadMessage('Selecione um deck e uma figurinha salva antes de exportar para o Álbum.', true);
-          $('status').textContent = 'Selecione um deck e uma figurinha salva antes de exportar para o Álbum.';
+          showDownloadMessage('Informe o nome do deck e da figurinha antes de exportar para o Álbum.', true);
+          $('status').textContent = 'Informe o nome do deck e da figurinha antes de exportar para o Álbum.';
           return;
         }
 
@@ -2285,11 +2287,9 @@
         button.disabled = true;
         try {
           showDownloadMessage('Preparando a publicação de “' + cardName + '”…');
-          const deck = await getDeck(deckName);
-          const layout = deck && deck.cards && deck.cards[cardName];
-          if (!layout) throw new Error('A figurinha selecionada não foi encontrada no deck.');
-
           original = getLayout();
+          const layout = getLayout();
+          layout.name = cardName;
           const deckFolder = safeName(deckName) + '/';
           const files = [];
           const metadata = await buildCardBackupFiles(
@@ -2306,7 +2306,7 @@
             formato: 'BMM-deck-backup',
             versao: 1,
             deck: {
-              nome: deck.name || deckName,
+              nome: deckName,
               exportado_em: new Date().toISOString(),
               quantidade_figurinhas: 1,
               dimensao_png_cm: {
