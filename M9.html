@@ -602,6 +602,7 @@
         <button id="exportCardPng" type="button" style="width:100%;margin-top:8px">Exportar card selecionado em PNG</button>
         <button id="exportCardPdf" type="button" style="width:100%;margin-top:8px">Exportar figurinha em PDF individual</button>
         <button id="exportDeckPng" type="button" style="width:100%;margin-top:8px">Exportar backup completo do deck (ZIP)</button>
+        <button id="exportCardAlbum" type="button" style="width:100%;margin-top:8px">Exportar figurinha para o Álbum (ZIP)</button>
         <p class="hint">O backup inclui PNG final, projeto editável e imagens originais de cada carta.</p>
       </div>
     </section>
@@ -1807,7 +1808,7 @@
           throw new Error('Selecione uma dimensão válida para a carta antes de exportar.');
         }
         // Exportação em 600 dpi: mantém a medida física, mas rasteriza texto
-        // e detalhes em dobro da densidade usada anteriormente (300 dpi).
+        // e detalhes em dobro da densidade usada anteriormente (600 dpi).
         const dpi = 600;
         const pixelWidth = Math.round(widthCm / 2.54 * dpi);
         const pixelHeight = Math.round(heightCm / 2.54 * dpi);
@@ -2087,7 +2088,7 @@
             largura: Number(exportSize),
             altura: Number(exportSize) * 1.4
           },
-          resolucao_png_dpi: 300,
+          resolucao_png_dpi: 600,
           salvo_em: layout.savedAt || null,
           exportado_em: new Date().toISOString()
         };
@@ -2263,6 +2264,93 @@
           $('status').textContent = resultMessage;
         }
       };
+
+      // Publicação individual: usa o mesmo pacote de backup e a mesma captura
+      // do M9, mas inclui somente a carta escolhida no deck.
+      $('exportCardAlbum').onclick = async () => {
+        const deckName = $('deckSelect').value;
+        const cardName = $('deckCardSelect').value;
+        const button = $('exportCardAlbum');
+        if (!deckName || !cardName) {
+          showDownloadMessage('Selecione um deck e uma figurinha salva antes de exportar para o Álbum.', true);
+          $('status').textContent = 'Selecione um deck e uma figurinha salva antes de exportar para o Álbum.';
+          return;
+        }
+
+        const selectedExportSize = val('cardSize');
+        let original = null;
+        let resultBlob = null;
+        let resultFilename = '';
+        let resultMessage = '';
+        button.disabled = true;
+        try {
+          showDownloadMessage('Preparando a publicação de “' + cardName + '”…');
+          const deck = await getDeck(deckName);
+          const layout = deck && deck.cards && deck.cards[cardName];
+          if (!layout) throw new Error('A figurinha selecionada não foi encontrada no deck.');
+
+          original = getLayout();
+          const deckFolder = safeName(deckName) + '/';
+          const files = [];
+          const metadata = await buildCardBackupFiles(
+            files, deckFolder, cardName, layout, selectedExportSize, 1
+          );
+          const cardIndex = {
+            pasta: 'cartas/' + safeName(cardName) + '/',
+            nome: cardName,
+            numero: metadata.numero,
+            titulo: metadata.titulo,
+            arquivos: ['figurinha.png', 'projeto.json', ...(metadata.recursos || [])]
+          };
+          const deckIndex = {
+            formato: 'BMM-deck-backup',
+            versao: 1,
+            deck: {
+              nome: deck.name || deckName,
+              exportado_em: new Date().toISOString(),
+              quantidade_figurinhas: 1,
+              dimensao_png_cm: {
+                largura: Number(selectedExportSize),
+                altura: Number(selectedExportSize) * 1.4
+              },
+              resolucao_png_dpi: 600
+            },
+            figurinhas: [cardIndex]
+          };
+          files.push({
+            name: deckFolder + 'indice.json',
+            data: new TextEncoder().encode(JSON.stringify(deckIndex, null, 2))
+          });
+          files.push({
+            name: deckFolder + 'LEIA-ME.txt',
+            data: new TextEncoder().encode(
+              'PUBLICAÇÃO BMM → ÁLBUM LUMEN\\n\\n' +
+              'Este pacote contém uma única figurinha. A pasta da carta inclui figurinha.png ' +
+              '(imagem final produzida pelo M9), projeto.json (composição editável) e recursos/ ' +
+              '(ilustração e moldura originais).\\n\\n' +
+              'Dimensão: ' + selectedExportSize + ' × ' +
+              (Number(selectedExportSize) * 1.4).toFixed(2) + ' cm; resolução: 600 dpi.\\n'
+            )
+          });
+          resultBlob = makeZip(files);
+          resultFilename = safeName(cardName) + '_publicacao_Album_Lumen.zip';
+          resultMessage = 'Pacote pronto para o Álbum: “' + cardName +
+            '”. Inclui a imagem final do M9, o projeto editável e os recursos originais.';
+        } catch (error) {
+          showDownloadMessage('Não foi possível preparar a publicação: ' + (error && error.message ? error.message : 'erro desconhecido.'), true);
+          $('status').textContent = 'Falha ao preparar publicação: ' + (error && error.message ? error.message : 'erro desconhecido.');
+        } finally {
+          if (original) {
+            try { applyLayout(original); await refreshCardView(''); } catch (_) {}
+          }
+          button.disabled = false;
+        }
+        if (resultBlob) {
+          offerDownload(resultBlob, resultFilename, resultMessage);
+          $('status').textContent = resultMessage;
+        }
+      };
+
       refreshDeckLists().catch(() => {});
 
       $('reset').onclick = () => {
