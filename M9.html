@@ -724,7 +724,7 @@
         </div>
         <label for="boxCenter">Posição do centro na reta de referência (%)</label>
         <input id="boxCenter" type="number" min="0" max="100" step="0.5" disabled>
-        <p class="hint">Nas caixas diagonais: 0% corresponde à extremidade externa; 100%, à extremidade interna da reta.</p>
+        <p class="hint">Nas caixas diagonais: 0% corresponde à extremidade externa inferior; 100%, à extremidade interna superior da reta perpendicular à barra.</p>
 
         <p class="hint">A fonte e as quebras de linha são ajustadas automaticamente para usar o maior tamanho que caiba no espaço disponível.</p>
         <div class="actions">
@@ -1236,12 +1236,13 @@
         choose(selected);
       }
 
-      // A reta de referência acompanha a diagonal de cada barra prateada.
-      // 0% fica na ponta externa inferior; 100%, na ponta interna superior.
+      // A reta de referência passa pelo centro original da caixa e é
+      // perpendicular ao eixo diagonal da barra prateada.
+      // 0% fica na extremidade externa inferior; 100%, na interna superior.
       function referenceLine(id) {
         return id === 'vCornerLeft'
-          ? { start: { x: 18, y: 100 }, end: { x: 0, y: 82 } }
-          : { start: { x: 82, y: 100 }, end: { x: 100, y: 82 } };
+          ? { start: { x: 3, y: 100 }, end: { x: 18, y: 85 } }
+          : { start: { x: 97, y: 100 }, end: { x: 82, y: 85 } };
       }
 
       function centerCoordinates(id, position) {
