@@ -2158,7 +2158,7 @@
           resultBlob = new Blob([png], { type: 'image/png' });
           resultFilename = safeName(cardName) + '.png';
           resultMessage = 'PNG preparado: ' + cardName + ' (' + val('cardSize') + ' × ' +
-            (Number(val('cardSize')) * 1.4).toFixed(2) + ' cm, 300 dpi).';
+            (Number(val('cardSize')) * 1.4).toFixed(2) + ' cm, 600 dpi).';
         } catch (error) {
           showDownloadMessage('Não foi possível preparar o PNG: ' + (error?.message || 'erro desconhecido.'), true);
           showDeckError(error);
@@ -2225,7 +2225,7 @@
                 largura: Number(selectedExportSize),
                 altura: Number(selectedExportSize) * 1.4
               },
-              resolucao_png_dpi: 300
+              resolucao_png_dpi: 600
             },
             figurinhas: cardIndex
           };
@@ -2242,7 +2242,7 @@
               '(imagens originais, quando existentes). O projeto.json aponta para os recursos ' +
               'por caminhos relativos e não duplica as imagens em Base64. indice.json cataloga o deck.\n\n' +
               'Os PNGs foram exportados em ' + selectedExportSize + ' × ' +
-              (Number(selectedExportSize) * 1.4).toFixed(2) + ' cm, a 300 dpi.\n'
+              (Number(selectedExportSize) * 1.4).toFixed(2) + ' cm, a 600 dpi.\n'
             )
           });
 
@@ -2250,7 +2250,7 @@
           resultFilename = safeName(deckName) + '_backup_BMM.zip';
           resultMessage = 'Backup completo preparado: ' + names.length +
             ' figurinha(s), com PNG final, projeto editável e recursos originais. Os PNGs conservam ' +
-            selectedExportSize + ' × ' + (Number(selectedExportSize) * 1.4).toFixed(2) + ' cm a 300 dpi.';
+            selectedExportSize + ' × ' + (Number(selectedExportSize) * 1.4).toFixed(2) + ' cm a 600 dpi.';
         } catch (error) {
           showDownloadMessage('Não foi possível preparar o backup: ' + (error?.message || 'erro desconhecido.'), true);
           showDeckError(error);
