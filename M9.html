@@ -1883,7 +1883,7 @@
             }
             try {
               const png = new Uint8Array(await blob.arrayBuffer());
-              // Registra 300 dpi no próprio PNG para conservar o tamanho físico.
+              // Registra 600 dpi no próprio PNG para conservar o tamanho físico.
               const type = new TextEncoder().encode('pHYs');
               const data = new Uint8Array(9);
               const view = new DataView(data.buffer);
@@ -2349,8 +2349,9 @@
             throw new Error('Selecione uma dimensão válida para a figurinha.');
           }
 
-          // Usa a captura de alta resolução já corrigida do M9 e a incorpora
-          // em uma página PDF com a medida física exata da figurinha.
+          // O PDF recebe a mesma captura rasterizada usada na exportação PNG.
+          // Assim, não há uma segunda montagem dos textos nem novo cálculo de posições.
+          // A imagem é inserida sem compressão adicional com perda, no tamanho físico exato.
           const pngBytes = await captureCardPng();
           const pngBlob = new Blob([pngBytes], { type: 'image/png' });
           const pngDataUrl = await new Promise((resolve, reject) => {
@@ -2367,7 +2368,7 @@
             compress: true,
             putOnlyUsedFonts: true
           });
-          pdf.addImage(pngDataUrl, 'PNG', 0, 0, w, h, undefined, 'FAST');
+          pdf.addImage(pngDataUrl, 'PNG', 0, 0, w, h, undefined, 'NONE');
           resultBlob = pdf.output('blob');
           resultFilename = safeName(val('title') || 'figurinha') + '.pdf';
           resultMessage = 'PDF individual gerado (' + w + ' × ' + h.toFixed(2) + ' cm, 600 dpi).';
