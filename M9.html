@@ -1186,16 +1186,21 @@
           ? 'Caixa selecionada: ' + labelNames[selected.id]
           : 'Nenhuma caixa selecionada';
 
-        ['boxW', 'boxH', 'boxAngle'].forEach(id => $(id).disabled = !on);
-        const hasReferenceLine = on && ['vCornerLeft', 'vCornerRight'].includes(selected.id);
+        const isCornerBox = on && ['vCornerLeft', 'vCornerRight'].includes(selected.id);
+        // As caixas diagonais mantêm dimensões fixas; somente a inclinação e
+        // as duas posições do centro permanecem disponíveis para edição.
+        $('boxW').disabled = on && isCornerBox ? true : !on;
+        $('boxH').disabled = on && isCornerBox ? true : !on;
+        $('boxAngle').disabled = !on;
+        const hasReferenceLine = isCornerBox;
         $('boxCenter').disabled = !hasReferenceLine;
         $('boxCenterPerp').disabled = !hasReferenceLine;
         $('applyBox').disabled = !on;
 
         if (on) {
           const g = geometry(selected);
-          $('boxW').value = g.w.toFixed(1);
-          $('boxH').value = g.h.toFixed(1);
+          $('boxW').value = isCornerBox ? '15.5' : g.w.toFixed(1);
+          $('boxH').value = isCornerBox ? '3.6' : g.h.toFixed(1);
           $('boxAngle').value = g.angle.toFixed(1);
           const positions = hasReferenceLine ? centerPositions(selected.id, g.x, g.y) : null;
           $('boxCenter').value = positions ? positions.diagonal.toFixed(1) : '';
@@ -1221,8 +1226,9 @@
         if (widthValue === '' || heightValue === '' || angleValue === '' ||
             (hasReferenceLine && (centerValue === '' || centerPerpValue === ''))) return;
 
-        const w = Number(widthValue);
-        const h = Number(heightValue);
+        const isCornerBox = hasReferenceLine;
+        const w = isCornerBox ? 15.5 : Number(widthValue);
+        const h = isCornerBox ? 3.6 : Number(heightValue);
         const angle = Number(angleValue);
         const center = hasReferenceLine ? Number(centerValue) : null;
         const centerPerp = hasReferenceLine ? Number(centerPerpValue) : null;
@@ -1230,8 +1236,8 @@
             (hasReferenceLine && (!Number.isFinite(center) || !Number.isFinite(centerPerp)))) return;
 
         const g = geometry(selected);
-        g.w = clamp(w, 2, 100);
-        g.h = clamp(h, 1, 100);
+        g.w = isCornerBox ? 15.5 : clamp(w, 2, 100);
+        g.h = isCornerBox ? 3.6 : clamp(h, 1, 100);
         g.angle = clamp(angle, -90, 90);
         if (hasReferenceLine) {
           const point = centerCoordinates(
