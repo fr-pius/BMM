@@ -719,7 +719,7 @@
           </div>
           <div>
             <label for="boxAngle">Inclinação (°)</label>
-            <input id="boxAngle" type="number" min="-45" max="45" step="0.5" disabled>
+            <input id="boxAngle" type="number" min="-90" max="90" step="0.5" disabled>
           </div>
         </div>
 
@@ -1195,7 +1195,7 @@
         const g = geometry(selected);
         g.w = clamp(+$('boxW').value, 2, 100);
         g.h = clamp(+$('boxH').value, 1, 100);
-        g.angle = clamp(+$('boxAngle').value, -45, 45);
+        g.angle = clamp(+$('boxAngle').value, -90, 90);
         g.x = defaults[selected.id].x;
         g.y = defaults[selected.id].y;
         g.align = 'center';
@@ -1334,7 +1334,7 @@
         const angle = read('angle', 'rotation', 'rotate');
         return {
           x, y, w, h,
-          angle: Number.isFinite(angle) ? clamp(angle, -45, 45) : 0,
+          angle: Number.isFinite(angle) ? clamp(angle, -90, 90) : 0,
           font: Number.isFinite(font) ? clamp(font, 0.8, 12) : 2.5,
           align: 'center'
         };
