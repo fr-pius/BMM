@@ -722,6 +722,9 @@
             <input id="boxAngle" type="number" min="-90" max="90" step="0.5" disabled>
           </div>
         </div>
+        <label for="boxCenter">Posição do centro na reta de referência (%)</label>
+        <input id="boxCenter" type="number" min="0" max="100" step="0.5" disabled>
+        <p class="hint">Nas caixas diagonais: 0% corresponde à extremidade externa; 100%, à extremidade interna da reta.</p>
 
         <p class="hint">A fonte e as quebras de linha são ajustadas automaticamente para usar o maior tamanho que caiba no espaço disponível.</p>
         <div class="actions">
@@ -730,8 +733,7 @@
           <button id="resetBox">Restaurar caixa</button>
         </div>
         <p class="hint">
-          O centro da caixa é fixo no modelo. Largura, altura e inclinação podem ser alteradas.
-          As medidas são percentuais da carta e mantêm as proporções ao mudar seu tamanho.
+          Nas caixas diagonais, a posição do centro pode ser ajustada ao longo da reta de referência. Largura, altura e inclinação também podem ser alteradas.
         </p>
       </div>
       <p class="editor-help">
@@ -1059,8 +1061,8 @@
         const s = getComputedStyle(el);
         const num = v => parseFloat(v) || 0;
         return {
-          x: defaults[el.id].x,
-          y: defaults[el.id].y,
+          x: Number.isFinite(parseFloat(el.style.left)) ? parseFloat(el.style.left) : defaults[el.id].x,
+          y: Number.isFinite(parseFloat(el.style.top)) ? parseFloat(el.style.top) : defaults[el.id].y,
           w: el.offsetWidth / card.clientWidth * 100,
           h: el.offsetHeight / card.clientHeight * 100,
           angle: Number.isFinite(parseFloat(el.dataset.angle))
@@ -1073,8 +1075,10 @@
 
       function applyGeom(el, g) {
         const fixed = defaults[el.id];
-        el.style.left = fixed.x + '%';
-        el.style.top = fixed.y + '%';
+        const x = Number.isFinite(Number(g.x)) ? clamp(Number(g.x), 0, 100) : fixed.x;
+        const y = Number.isFinite(Number(g.y)) ? clamp(Number(g.y), 0, 100) : fixed.y;
+        el.style.left = x + '%';
+        el.style.top = y + '%';
         const angle = Number.isFinite(Number(g.angle)) ? Number(g.angle) : (fixed.angle || 0);
         el.dataset.angle = String(angle);
         el.style.transform = 'translate(-50%, -50%) rotate(' + angle + 'deg)';
@@ -1181,6 +1185,8 @@
           : 'Nenhuma caixa selecionada';
 
         ['boxW', 'boxH', 'boxAngle'].forEach(id => $(id).disabled = !on);
+        const hasReferenceLine = on && ['vCornerLeft', 'vCornerRight'].includes(selected.id);
+        $('boxCenter').disabled = !hasReferenceLine;
         $('applyBox').disabled = !on;
 
         if (on) {
@@ -1188,6 +1194,9 @@
           $('boxW').value = g.w.toFixed(1);
           $('boxH').value = g.h.toFixed(1);
           $('boxAngle').value = g.angle.toFixed(1);
+          $('boxCenter').value = hasReferenceLine ? centerPosition(selected.id, g.x, g.y).toFixed(1) : '';
+        } else {
+          $('boxCenter').value = '';
         }
       }
 
@@ -1197,26 +1206,60 @@
         const widthValue = $('boxW').value.trim();
         const heightValue = $('boxH').value.trim();
         const angleValue = $('boxAngle').value.trim();
+        const centerValue = $('boxCenter').value.trim();
+        const hasReferenceLine = ['vCornerLeft', 'vCornerRight'].includes(selected.id);
 
         // Não aplicar campos vazios ou incompletos: o usuário pode apagar
         // e redigitar cada número livremente antes de confirmar.
-        if (widthValue === '' || heightValue === '' || angleValue === '') return;
+        if (widthValue === '' || heightValue === '' || angleValue === '' ||
+            (hasReferenceLine && centerValue === '')) return;
 
         const w = Number(widthValue);
         const h = Number(heightValue);
         const angle = Number(angleValue);
-        if (!Number.isFinite(w) || !Number.isFinite(h) || !Number.isFinite(angle)) return;
+        const center = hasReferenceLine ? Number(centerValue) : null;
+        if (!Number.isFinite(w) || !Number.isFinite(h) || !Number.isFinite(angle) ||
+            (hasReferenceLine && !Number.isFinite(center))) return;
 
         const g = geometry(selected);
         g.w = clamp(w, 2, 100);
         g.h = clamp(h, 1, 100);
         g.angle = clamp(angle, -90, 90);
-        g.x = defaults[selected.id].x;
-        g.y = defaults[selected.id].y;
+        if (hasReferenceLine) {
+          const point = centerCoordinates(selected.id, clamp(center, 0, 100));
+          g.x = point.x;
+          g.y = point.y;
+        }
         g.align = 'center';
 
         applyGeom(selected, g);
         choose(selected);
+      }
+
+      // A reta de referência acompanha a diagonal de cada barra prateada.
+      // 0% fica na ponta externa inferior; 100%, na ponta interna superior.
+      function referenceLine(id) {
+        return id === 'vCornerLeft'
+          ? { start: { x: 18, y: 100 }, end: { x: 0, y: 82 } }
+          : { start: { x: 82, y: 100 }, end: { x: 100, y: 82 } };
+      }
+
+      function centerCoordinates(id, position) {
+        const line = referenceLine(id);
+        const t = clamp(position, 0, 100) / 100;
+        return {
+          x: line.start.x + (line.end.x - line.start.x) * t,
+          y: line.start.y + (line.end.y - line.start.y) * t
+        };
+      }
+
+      function centerPosition(id, x, y) {
+        const line = referenceLine(id);
+        const dx = line.end.x - line.start.x;
+        const dy = line.end.y - line.start.y;
+        const denominator = dx * dx + dy * dy;
+        const t = ((x - line.start.x) * dx + (y - line.start.y) * dy) / denominator;
+        return clamp(t * 100, 0, 100);
       }
 
       function clamp(n, min, max) {
@@ -1373,8 +1416,13 @@
             (cap && boxes['v' + cap]);
           const savedGeometry = normalizeSavedGeometry(saved);
           if (savedGeometry) {
-            // Migração: aproveita apenas largura e altura antigas; o centro agora é fixo.
-            applyGeom(el, { ...defaults[el.id], w: savedGeometry.w, h: savedGeometry.h });
+            // Preserva centro, dimensões e inclinação gravados no projeto.
+            applyGeom(el, {
+              ...defaults[el.id],
+              x: savedGeometry.x, y: savedGeometry.y,
+              w: savedGeometry.w, h: savedGeometry.h,
+              angle: savedGeometry.angle
+            });
           }
         });
       }
