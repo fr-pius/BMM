@@ -722,9 +722,11 @@
             <input id="boxAngle" type="number" min="-90" max="90" step="0.5" disabled>
           </div>
         </div>
-        <label for="boxCenter">Posição do centro na reta de referência (%)</label>
+        <label for="boxCenter">Posição na diagonal da barra (%)</label>
         <input id="boxCenter" type="number" min="0" max="100" step="0.5" disabled>
-        <p class="hint">Nas caixas diagonais: 0% corresponde à extremidade externa inferior; 100%, à extremidade interna superior da reta perpendicular à barra.</p>
+        <label for="boxCenterPerp">Deslocamento perpendicular à diagonal (%)</label>
+        <input id="boxCenterPerp" type="number" min="0" max="100" step="0.5" disabled>
+        <p class="hint">Os dois campos atuam sobre retas que se cruzam no centro original da caixa: a primeira acompanha a diagonal da barra; a segunda é perpendicular a ela. Em ambos, 50% mantém o centro no ponto original.</p>
 
         <p class="hint">A fonte e as quebras de linha são ajustadas automaticamente para usar o maior tamanho que caiba no espaço disponível.</p>
         <div class="actions">
@@ -1187,6 +1189,7 @@
         ['boxW', 'boxH', 'boxAngle'].forEach(id => $(id).disabled = !on);
         const hasReferenceLine = on && ['vCornerLeft', 'vCornerRight'].includes(selected.id);
         $('boxCenter').disabled = !hasReferenceLine;
+        $('boxCenterPerp').disabled = !hasReferenceLine;
         $('applyBox').disabled = !on;
 
         if (on) {
@@ -1194,9 +1197,12 @@
           $('boxW').value = g.w.toFixed(1);
           $('boxH').value = g.h.toFixed(1);
           $('boxAngle').value = g.angle.toFixed(1);
-          $('boxCenter').value = hasReferenceLine ? centerPosition(selected.id, g.x, g.y).toFixed(1) : '';
+          const positions = hasReferenceLine ? centerPositions(selected.id, g.x, g.y) : null;
+          $('boxCenter').value = positions ? positions.diagonal.toFixed(1) : '';
+          $('boxCenterPerp').value = positions ? positions.perpendicular.toFixed(1) : '';
         } else {
           $('boxCenter').value = '';
+          $('boxCenterPerp').value = '';
         }
       }
 
@@ -1207,26 +1213,30 @@
         const heightValue = $('boxH').value.trim();
         const angleValue = $('boxAngle').value.trim();
         const centerValue = $('boxCenter').value.trim();
+        const centerPerpValue = $('boxCenterPerp').value.trim();
         const hasReferenceLine = ['vCornerLeft', 'vCornerRight'].includes(selected.id);
 
         // Não aplicar campos vazios ou incompletos: o usuário pode apagar
         // e redigitar cada número livremente antes de confirmar.
         if (widthValue === '' || heightValue === '' || angleValue === '' ||
-            (hasReferenceLine && centerValue === '')) return;
+            (hasReferenceLine && (centerValue === '' || centerPerpValue === ''))) return;
 
         const w = Number(widthValue);
         const h = Number(heightValue);
         const angle = Number(angleValue);
         const center = hasReferenceLine ? Number(centerValue) : null;
+        const centerPerp = hasReferenceLine ? Number(centerPerpValue) : null;
         if (!Number.isFinite(w) || !Number.isFinite(h) || !Number.isFinite(angle) ||
-            (hasReferenceLine && !Number.isFinite(center))) return;
+            (hasReferenceLine && (!Number.isFinite(center) || !Number.isFinite(centerPerp)))) return;
 
         const g = geometry(selected);
         g.w = clamp(w, 2, 100);
         g.h = clamp(h, 1, 100);
         g.angle = clamp(angle, -90, 90);
         if (hasReferenceLine) {
-          const point = centerCoordinates(selected.id, clamp(center, 0, 100));
+          const point = centerCoordinates(
+            selected.id, clamp(center, 0, 100), clamp(centerPerp, 0, 100)
+          );
           g.x = point.x;
           g.y = point.y;
         }
@@ -1236,31 +1246,38 @@
         choose(selected);
       }
 
-      // A reta de referência passa pelo centro original da caixa e é
-      // perpendicular ao eixo diagonal da barra prateada.
-      // 0% fica na extremidade externa inferior; 100%, na interna superior.
-      function referenceLine(id) {
+      // Duas retas de edição cruzam-se no centro original de cada caixa:
+      // a diagonal acompanha a barra; a perpendicular permite o ajuste transversal.
+      function centerAxes(id) {
+        const center = id === 'vCornerLeft' ? { x: 10.5, y: 92.5 } : { x: 89.5, y: 92.5 };
         return id === 'vCornerLeft'
-          ? { start: { x: 3, y: 100 }, end: { x: 18, y: 85 } }
-          : { start: { x: 97, y: 100 }, end: { x: 82, y: 85 } };
+          ? { center, diagonal: { x: -18, y: -18 }, perpendicular: { x: 15, y: -15 } }
+          : { center, diagonal: { x: 18, y: -18 }, perpendicular: { x: -15, y: -15 } };
       }
 
-      function centerCoordinates(id, position) {
-        const line = referenceLine(id);
-        const t = clamp(position, 0, 100) / 100;
+      function centerCoordinates(id, diagonalPosition, perpendicularPosition) {
+        const axes = centerAxes(id);
+        const d = clamp(diagonalPosition, 0, 100) / 100 - 0.5;
+        const p = clamp(perpendicularPosition, 0, 100) / 100 - 0.5;
         return {
-          x: line.start.x + (line.end.x - line.start.x) * t,
-          y: line.start.y + (line.end.y - line.start.y) * t
+          x: axes.center.x + d * axes.diagonal.x + p * axes.perpendicular.x,
+          y: axes.center.y + d * axes.diagonal.y + p * axes.perpendicular.y
         };
       }
 
-      function centerPosition(id, x, y) {
-        const line = referenceLine(id);
-        const dx = line.end.x - line.start.x;
-        const dy = line.end.y - line.start.y;
-        const denominator = dx * dx + dy * dy;
-        const t = ((x - line.start.x) * dx + (y - line.start.y) * dy) / denominator;
-        return clamp(t * 100, 0, 100);
+      function centerPositions(id, x, y) {
+        const axes = centerAxes(id);
+        const dx = x - axes.center.x;
+        const dy = y - axes.center.y;
+        const project = vector => {
+          const denominator = vector.x * vector.x + vector.y * vector.y;
+          const t = (dx * vector.x + dy * vector.y) / denominator;
+          return clamp((t + 0.5) * 100, 0, 100);
+        };
+        return {
+          diagonal: project(axes.diagonal),
+          perpendicular: project(axes.perpendicular)
+        };
       }
 
       function clamp(n, min, max) {
