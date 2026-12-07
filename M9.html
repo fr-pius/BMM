@@ -768,8 +768,8 @@
         vBriefDescription: { x: 50, y: 93, w: 76, h: 4.5, align: 'center' },
         vDate: { x: 84.7, y: 7.9, w: 22, h: 5, angle: 0, align: 'center' },
         vChild: { x: 50, y: 5.8, w: 52, h: 3.5, angle: 0, align: 'center' },
-        vCornerLeft: { x: 10.5, y: 92.5, w: 30, h: 6, angle: 45, align: 'center' },
-        vCornerRight: { x: 89.5, y: 92.5, w: 30, h: 6, angle: -45, align: 'center' }
+        vCornerLeft: { x: 10.5, y: 92.5, w: 15.5, h: 3.6, angle: 45, align: 'center' },
+        vCornerRight: { x: 89.5, y: 92.5, w: 15.5, h: 3.6, angle: -45, align: 'center' }
       };
 
       // Cada moldura possui um perfil próprio para os centros das caixas.
@@ -1079,13 +1079,16 @@
         const fixed = defaults[el.id];
         const x = Number.isFinite(Number(g.x)) ? clamp(Number(g.x), 0, 100) : fixed.x;
         const y = Number.isFinite(Number(g.y)) ? clamp(Number(g.y), 0, 100) : fixed.y;
+        const isCornerBox = ['vCornerLeft', 'vCornerRight'].includes(el.id);
+        const width = isCornerBox ? 15.5 : g.w;
+        const height = isCornerBox ? 3.6 : g.h;
         el.style.left = x + '%';
         el.style.top = y + '%';
         const angle = Number.isFinite(Number(g.angle)) ? Number(g.angle) : (fixed.angle || 0);
         el.dataset.angle = String(angle);
         el.style.transform = 'translate(-50%, -50%) rotate(' + angle + 'deg)';
-        el.style.width = g.w + '%';
-        el.style.height = g.h + '%';
+        el.style.width = width + '%';
+        el.style.height = height + '%';
         el.style.right = 'auto';
         el.style.bottom = 'auto';
         fitFontToBox(el);
@@ -1363,7 +1366,7 @@
 
         return {
           format: 'BMM-card-layout',
-          version: 4,
+          version: 5,
           name: val('layoutName'),
           cardSize: val('cardSize'),
           artBg: val('artBg'),
@@ -1433,17 +1436,18 @@
       function applySavedTextBoxes(boxes, layoutVersion = 1) {
         if (!boxes || typeof boxes !== 'object') return;
         document.querySelectorAll('.txt').forEach(el => {
-          // A posição da data é controlada pelo perfil atual da moldura.
-          // Não restaura a coordenada antiga gravada no deck, para que cards
-          // antigos recebam a correção sem alterar as demais caixas.
-          if (el.id === 'vDate') return;
           const field = el.dataset.field || '';
           const cap = field ? field[0].toUpperCase() + field.slice(1) : '';
           const saved = boxes[el.id] || (field && boxes[field]) ||
             (cap && boxes['v' + cap]);
           const savedGeometry = normalizeSavedGeometry(saved);
           if (savedGeometry) {
-            // Preserva centro, dimensões e inclinação gravados no projeto.
+            // Migração única: versões anteriores à 5 guardavam a data
+            // ligeiramente acima. Atualiza apenas sua coordenada vertical;
+            // depois disso, todos os campos seguem o mesmo fluxo de carga.
+            if (el.id === 'vDate' && layoutVersion < 5) {
+              savedGeometry.y = defaults.vDate.y;
+            }
             applyGeom(el, {
               ...defaults[el.id],
               x: savedGeometry.x, y: savedGeometry.y,
