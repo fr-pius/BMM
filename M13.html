@@ -38,6 +38,10 @@ textarea{resize:vertical;min-height:12mm;line-height:1.35}
 .choice input{appearance:none;flex:0 0 4mm;width:4mm;height:4mm;margin:.2mm 0 0;border:1px solid var(--green);background:#fff;cursor:pointer}
 .choice input:checked{background:var(--green);box-shadow:inset 0 0 0 1mm #fff}
 .choice span{min-width:0}
+.copy-edit{outline:none;border-radius:2px;cursor:text}
+.copy-edit:focus{background:#ffffe9;box-shadow:0 0 0 2px #7d966c44}
+.copy-edit:hover{ text-decoration:underline dotted #9aa58f;text-underline-offset:3px}
+@media print{.copy-edit:hover{ text-decoration:none}}
 .other-line{display:flex;align-items:end;gap:2mm;margin-top:2mm;font-size:9.3pt}
 .other-line input{flex:1;min-width:0}
 .page2 .header{margin-bottom:3mm}
@@ -69,7 +73,7 @@ textarea{resize:vertical;min-height:12mm;line-height:1.35}
  <button class="primary" type="button" onclick="saveForm()">💾 Salvar respostas</button>
  <button type="button" onclick="restoreForm()">↶ Recuperar respostas</button>
  <button class="danger" type="button" onclick="clearForm()">Limpar formulário</button>
- <span class="spacer"></span><span class="status" id="status">Edição livre · M13</span>
+ <span class="spacer"></span><span class="status" id="status">Textos e respostas editáveis · M13</span>
  <button class="primary" type="button" onclick="window.print()">🖨 Imprimir / salvar PDF</button>
 </nav>
 <main class="document-wrap">
@@ -138,7 +142,7 @@ textarea{resize:vertical;min-height:12mm;line-height:1.35}
   <div class="question"><label for="tarefa">3. Se pudesse escolher uma tarefa para ajudar no Mosteiro, qual escolheria?</label><textarea id="tarefa" name="tarefa"></textarea></div>
   <div class="question"><label for="oportunidade">4. Existe alguma coisa que gostaria de fazer no Mosteiro, mas nunca teve oportunidade?</label><textarea id="oportunidade" name="oportunidade"></textarea></div>
  </div>
- <p style="text-align:center;color:var(--green);font:bold 10pt system-ui,sans-serif;margin:4mm 0 0">Obrigado por responder! Ficamos felizes em conhecer um pouco mais sobre você.</p>
+ <p class="closing" style="text-align:center;color:var(--green);font:bold 10pt system-ui,sans-serif;margin:4mm 0 0">Obrigado por responder! Ficamos felizes em conhecer um pouco mais sobre você.</p>
  <footer class="footer"><span>Mosteiro da Santa Cruz</span><span>M13 · Página 2 de 2</span></footer>
 </section>
 </main>
@@ -169,15 +173,27 @@ function addActivityChecks(){
   });
  }
 }
-const KEY="bmm-m13-descobrindo-interesses-v1";
+const KEY="bmm-m13-descobrindo-interesses-v2";
+function enableCopyEditing(){
+ const targets=".header h1,.header .subtitle,.intro,.section,.small-note,.field label,.question>label,.question>p,.choice span,.other-line strong,.closing";
+ document.querySelectorAll(targets).forEach((el,i)=>{
+  el.contentEditable="true";
+  el.spellcheck=true;
+  el.classList.add("copy-edit");
+  el.dataset.copyKey="copy-"+i;
+  el.setAttribute("aria-label","Texto editável do formulário");
+ });
+}
 function collect(){
- const data={fields:{},checks:{},radios:{}};
+ const data={fields:{},checks:{},radios:{},copy:{}};
  document.querySelectorAll("input[type=text],textarea").forEach(el=>{if(el.name)data.fields[el.name]=el.value});
+ document.querySelectorAll("[data-copy-key]").forEach(el=>{data.copy[el.dataset.copyKey]=el.innerText});
  document.querySelectorAll('input[type=checkbox][name]').forEach(el=>{(data.checks[el.name]??=[]);if(el.checked)data.checks[el.name].push(el.value)});
  document.querySelectorAll('input[type=radio][name]').forEach(el=>{if(el.checked)data.radios[el.name]=el.value});
  return data;
 }
 function apply(data){
+ document.querySelectorAll("[data-copy-key]").forEach(el=>{if(data.copy && Object.prototype.hasOwnProperty.call(data.copy,el.dataset.copyKey))el.innerText=data.copy[el.dataset.copyKey]});
  document.querySelectorAll("input[type=text],textarea").forEach(el=>{if(el.name)el.value=data.fields?.[el.name]??""});
  document.querySelectorAll('input[type=checkbox][name]').forEach(el=>{el.checked=(data.checks?.[el.name]||[]).includes(el.value)});
  document.querySelectorAll('input[type=radio][name]').forEach(el=>{el.checked=data.radios?.[el.name]===el.value});
@@ -199,6 +215,7 @@ function clearForm(){
  localStorage.removeItem(KEY);document.getElementById("status").textContent="Formulário limpo.";
 }
 addActivityChecks();
+enableCopyEditing();
 document.addEventListener("input",()=>{document.getElementById("status").textContent="Há alterações não salvas."});
 document.addEventListener("change",()=>{document.getElementById("status").textContent="Há alterações não salvas."});
 document.addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="s"){e.preventDefault();saveForm()}});
