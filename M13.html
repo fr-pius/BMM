@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#263b2c">
+<title>Descobrindo meus interesses — M13 | BMM</title>
+<style>
+:root{--green:#385b2b;--green2:#718563;--ink:#273025;--line:#aeb5a7;--paper:#fffef9;--edge:#dedbcf;--bg:#e9e7df}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Georgia,"Times New Roman",serif}
+.toolbar{position:sticky;top:0;z-index:10;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 14px;background:#263223;color:#fff;font:14px system-ui,sans-serif;box-shadow:0 2px 8px #0003}
+.toolbar button{border:1px solid #ffffff44;border-radius:6px;padding:8px 12px;background:#ffffff12;color:#fff;font:inherit;cursor:pointer}
+.toolbar button:hover{background:#ffffff24}
+.toolbar .primary{background:#597b4c;border-color:#78966d}
+.toolbar .danger{background:#733f3f}
+.toolbar .spacer{flex:1}
+.status{font-size:12px;opacity:.85}
+.document-wrap{padding:22px;display:flex;flex-direction:column;align-items:center;gap:22px}
+.page{width:210mm;height:297mm;padding:13mm 15mm 11mm;background:var(--paper);box-shadow:0 3px 18px #0002;position:relative;overflow:hidden}
+.header{text-align:center;margin-bottom:5mm}
+.cross{font-size:22px;line-height:1;color:var(--green);margin-bottom:2mm}
+.ornament{color:var(--green2);letter-spacing:6px;font-size:13px;line-height:1.2}
+h1{margin:1mm 0;color:var(--green);font-size:21pt;letter-spacing:.3px}
+.subtitle{margin:1mm 0 0;color:#687365;font:9.5pt system-ui,sans-serif}
+.intro{margin:0 0 4mm;padding:3mm 4mm;border:1px solid var(--edge);border-left:3px solid var(--green2);border-radius:2mm;font-size:10pt;line-height:1.35}
+.section{margin:3.5mm 0 2mm;color:var(--green);font:bold 11.5pt system-ui,sans-serif;border-bottom:1px solid #cbd2c5;padding-bottom:1.2mm}
+.small-note{font:8.5pt system-ui,sans-serif;color:#657064;margin:1mm 0 2mm}
+.identity{display:grid;grid-template-columns:1.7fr .55fr .9fr;gap:4mm;margin:2mm 0 3mm}
+.field label,.question label{display:block;color:var(--green);font:bold 9.5pt system-ui,sans-serif;margin-bottom:1mm}
+input[type=text],input[type=date],textarea{width:100%;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;color:var(--ink);font:10.5pt Georgia,serif;padding:1.5mm 1mm;outline:none}
+input:focus,textarea:focus{background:#ffffef;box-shadow:0 0 0 2px #7d966c33}
+textarea{resize:vertical;min-height:12mm;line-height:1.35}
+.question{margin:2.5mm 0}
+.question p{margin:0 0 1mm;font-size:10pt}
+.options{display:grid;grid-template-columns:1fr 1fr;column-gap:7mm;row-gap:1.6mm}
+.choice{display:flex;align-items:flex-start;gap:2mm;font-size:9.4pt;line-height:1.25;break-inside:avoid}
+.choice input{appearance:none;flex:0 0 4mm;width:4mm;height:4mm;margin:.2mm 0 0;border:1px solid var(--green);background:#fff;cursor:pointer}
+.choice input:checked{background:var(--green);box-shadow:inset 0 0 0 1mm #fff}
+.choice span{min-width:0}
+.other-line{display:flex;align-items:end;gap:2mm;margin-top:2mm;font-size:9.3pt}
+.other-line input{flex:1;min-width:0}
+.page2 .header{margin-bottom:3mm}
+.page2 .section{margin-top:3mm}
+.compact .choice{font-size:9pt}
+.preferences{display:grid;grid-template-columns:1fr 1fr;gap:2mm 8mm}
+.preferences .question{margin:1.5mm 0}
+.preferences .choice{margin:1mm 0}
+.open-questions{display:grid;grid-template-columns:1fr 1fr;gap:2mm 7mm}
+.open-questions .question{margin:1mm 0}
+.open-questions textarea{min-height:13mm}
+.footer{position:absolute;bottom:7mm;left:15mm;right:15mm;display:flex;justify-content:space-between;border-top:1px solid #d5d9d0;padding-top:2mm;color:#7b8378;font:8pt system-ui,sans-serif}
+[contenteditable=true]:focus{outline:2px solid #7d966c33}
+@media(max-width:760px){.document-wrap{padding:10px}.page{width:100%;height:auto;min-height:0;padding:22px 18px 48px;overflow:visible}.footer{position:static;margin-top:22px}.identity{grid-template-columns:1fr 1fr}.identity .field:first-child{grid-column:1/-1}}
+@media print{
+ @page{size:A4 portrait;margin:0}
+ body{background:#fff}
+ .toolbar{display:none!important}
+ .document-wrap{display:block;padding:0}
+ .page{width:210mm;height:297mm;min-height:297mm;margin:0;box-shadow:none;break-after:page;page-break-after:always}
+ .page:last-child{break-after:auto;page-break-after:auto}
+ input,textarea{background:transparent!important;box-shadow:none!important}
+ input[type=checkbox]{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+}
+</style>
+</head>
+<body>
+<nav class="toolbar" aria-label="Ferramentas do formulário">
+ <button class="primary" type="button" onclick="saveForm()">💾 Salvar respostas</button>
+ <button type="button" onclick="restoreForm()">↶ Recuperar respostas</button>
+ <button class="danger" type="button" onclick="clearForm()">Limpar formulário</button>
+ <span class="spacer"></span><span class="status" id="status">Edição livre · M13</span>
+ <button class="primary" type="button" onclick="window.print()">🖨 Imprimir / salvar PDF</button>
+</nav>
+<main class="document-wrap">
+<section class="page" aria-label="Página 1">
+ <header class="header">
+  <div class="cross">✠</div><div class="ornament">⌁ ❦ ⌁</div>
+  <h1>DESCOBRINDO MEUS INTERESSES</h1>
+  <p class="subtitle">BIBLIOTECA DE MODELOS DO MOSTEIRO · M13</p>
+ </header>
+ <p class="intro">Queremos conhecer melhor você! Responda com sinceridade. Não existem respostas certas ou erradas. Queremos descobrir o que você gosta, o que gostaria de aprender e como podemos aproveitar melhor nosso tempo juntos no Mosteiro.</p>
+ <div class="section">1. UM POUCO SOBRE MIM</div>
+ <div class="identity">
+  <div class="field"><label for="nome">Nome</label><input id="nome" name="nome" type="text"></div>
+  <div class="field"><label for="idade">Idade</label><input id="idade" name="idade" type="text" inputmode="numeric"></div>
+  <div class="field"><label for="data">Data</label><input id="data" name="data" type="text" placeholder="____ / ____ / ______"></div>
+ </div>
+ <div class="question"><label for="tempo">1. O que você mais gosta de fazer quando está em casa ou tem tempo livre?</label><textarea id="tempo" name="tempo"></textarea></div>
+ <div class="identity" style="grid-template-columns:1fr 1fr">
+  <div class="field"><label for="materia-favorita">2. Qual é sua matéria favorita na escola?</label><input id="materia-favorita" name="materia-favorita" type="text"></div>
+  <div class="field"><label for="materia-menos">3. Qual matéria você menos gosta?</label><input id="materia-menos" name="materia-menos" type="text"></div>
+ </div>
+ <div class="section">2. O QUE MAIS GOSTO DE FAZER</div>
+ <p class="small-note">Marque todas as atividades de que você gosta ou que gostaria de experimentar.</p>
+ <div class="options" id="gosto"></div>
+ <div class="other-line"><strong>Outra atividade:</strong><input type="text" name="gosto-outra" aria-label="Outra atividade de que gosto"></div>
+ <footer class="footer"><span>Mosteiro da Santa Cruz</span><span>M13 · Página 1 de 2</span></footer>
+</section>
+<section class="page page2" aria-label="Página 2">
+ <header class="header">
+  <div class="ornament">⌁ ❦ ⌁</div><h1>MEUS GOSTOS E DESCOBERTAS</h1>
+  <p class="subtitle">Continue respondendo com sinceridade. Queremos ouvir você.</p>
+ </header>
+ <div class="section">3. O QUE MENOS GOSTO DE FAZER</div>
+ <p class="small-note">Marque as atividades de que você menos gosta ou que considera mais difíceis. Não há problema em assinalar nenhuma.</p>
+ <div class="options compact" id="menos"></div>
+ <div class="other-line"><strong>Outra atividade:</strong><input type="text" name="menos-outra" aria-label="Outra atividade de que menos gosto"></div>
+ <div class="section">4. COMO GOSTO DE TRABALHAR?</div>
+ <div class="preferences">
+  <div class="question"><p><strong>1. Quando vou realizar uma atividade, prefiro:</strong></p>
+   <label class="choice"><input type="radio" name="companhia" value="sozinho"><span>Trabalhar sozinho.</span></label>
+   <label class="choice"><input type="radio" name="companhia" value="acompanhado"><span>Trabalhar acompanhado.</span></label>
+   <label class="choice"><input type="radio" name="companhia" value="tanto-faz"><span>Tanto faz.</span></label>
+  </div>
+  <div class="question"><p><strong>2. Gosto mais de atividades:</strong></p>
+   <label class="choice"><input type="radio" name="ritmo" value="tranquilas"><span>Tranquilas e silenciosas.</span></label>
+   <label class="choice"><input type="radio" name="ritmo" value="movimentadas"><span>Movimentadas e cheias de ação.</span></label>
+   <label class="choice"><input type="radio" name="ritmo" value="ambas"><span>Um pouco de cada.</span></label>
+  </div>
+  <div class="question"><p><strong>3. Para aprender algo novo, prefiro:</strong></p>
+   <label class="choice"><input type="radio" name="aprendizagem" value="fazendo"><span>Aprender fazendo.</span></label>
+   <label class="choice"><input type="radio" name="aprendizagem" value="observando"><span>Observar alguém fazendo primeiro.</span></label>
+   <label class="choice"><input type="radio" name="aprendizagem" value="ouvindo"><span>Ouvir uma explicação.</span></label>
+   <label class="choice"><input type="radio" name="aprendizagem" value="lendo"><span>Ler as instruções.</span></label>
+  </div>
+  <div class="question"><p><strong>4. Quando encontro uma dificuldade, geralmente:</strong></p>
+   <label class="choice"><input type="radio" name="dificuldade" value="tento"><span>Tento novamente até conseguir.</span></label>
+   <label class="choice"><input type="radio" name="dificuldade" value="ajuda"><span>Peço ajuda.</span></label>
+   <label class="choice"><input type="radio" name="dificuldade" value="alternativa"><span>Procuro outra maneira.</span></label>
+   <label class="choice"><input type="radio" name="dificuldade" value="desisto"><span>Às vezes desisto.</span></label>
+  </div>
+ </div>
+ <div class="section">5. MEUS DESEJOS E DESCOBERTAS</div>
+ <div class="open-questions">
+  <div class="question"><label for="aprender">1. Qual atividade do Mosteiro você gostaria muito de aprender?</label><textarea id="aprender" name="aprender"></textarea></div>
+  <div class="question"><label for="melhorar">2. Existe alguma atividade de que você não gosta, mas gostaria de aprender a fazer melhor?</label><textarea id="melhorar" name="melhorar"></textarea></div>
+  <div class="question"><label for="tarefa">3. Se pudesse escolher uma tarefa para ajudar no Mosteiro, qual escolheria?</label><textarea id="tarefa" name="tarefa"></textarea></div>
+  <div class="question"><label for="oportunidade">4. Existe alguma coisa que gostaria de fazer no Mosteiro, mas nunca teve oportunidade?</label><textarea id="oportunidade" name="oportunidade"></textarea></div>
+ </div>
+ <p style="text-align:center;color:var(--green);font:bold 10pt system-ui,sans-serif;margin:4mm 0 0">Obrigado por responder! Ficamos felizes em conhecer um pouco mais sobre você.</p>
+ <footer class="footer"><span>Mosteiro da Santa Cruz</span><span>M13 · Página 2 de 2</span></footer>
+</section>
+</main>
+<script>
+const activities=[
+ "Cozinhar e preparar alimentos.",
+ "Fazer queijos, pães e outros produtos.",
+ "Cuidar de plantas, hortas e jardins.",
+ "Cuidar de animais.",
+ "Cantar e tocar instrumentos musicais.",
+ "Ajudar na liturgia e preparar a igreja.",
+ "Rezar o terço e participar de momentos de oração.",
+ "Ler livros e estudar.",
+ "Desenhar, pintar e fazer trabalhos artísticos.",
+ "Construir, montar e consertar coisas.",
+ "Organizar objetos e ambientes.",
+ "Ajudar e servir outras pessoas.",
+ "Trabalhar ao ar livre."
+];
+function addActivityChecks(){
+ for(const id of ["gosto","menos"]){
+  const box=document.getElementById(id);
+  activities.forEach((label,i)=>{
+   const item=document.createElement("label");item.className="choice";
+   const input=document.createElement("input");input.type="checkbox";input.name=id;input.value=String(i);
+   const span=document.createElement("span");span.textContent=label;
+   item.append(input,span);box.appendChild(item);
+  });
+ }
+}
+const KEY="bmm-m13-descobrindo-interesses-v1";
+function collect(){
+ const data={fields:{},checks:{},radios:{}};
+ document.querySelectorAll("input[type=text],textarea").forEach(el=>{if(el.name)data.fields[el.name]=el.value});
+ document.querySelectorAll('input[type=checkbox][name]').forEach(el=>{(data.checks[el.name]??=[]);if(el.checked)data.checks[el.name].push(el.value)});
+ document.querySelectorAll('input[type=radio][name]').forEach(el=>{if(el.checked)data.radios[el.name]=el.value});
+ return data;
+}
+function apply(data){
+ document.querySelectorAll("input[type=text],textarea").forEach(el=>{if(el.name)el.value=data.fields?.[el.name]??""});
+ document.querySelectorAll('input[type=checkbox][name]').forEach(el=>{el.checked=(data.checks?.[el.name]||[]).includes(el.value)});
+ document.querySelectorAll('input[type=radio][name]').forEach(el=>{el.checked=data.radios?.[el.name]===el.value});
+}
+function saveForm(){
+ try{localStorage.setItem(KEY,JSON.stringify(collect()));document.getElementById("status").textContent="Respostas salvas neste navegador."}
+ catch(e){alert("Não foi possível salvar neste navegador.")}
+}
+function restoreForm(){
+ const raw=localStorage.getItem(KEY);
+ if(!raw){alert("Não há respostas salvas neste navegador.");return}
+ try{apply(JSON.parse(raw));document.getElementById("status").textContent="Respostas recuperadas."}
+ catch(e){alert("O conteúdo salvo não pôde ser recuperado.")}
+}
+function clearForm(){
+ if(!confirm("Apagar todas as respostas deste formulário?"))return;
+ document.querySelectorAll("input[type=text],textarea").forEach(el=>el.value="");
+ document.querySelectorAll("input[type=checkbox],input[type=radio]").forEach(el=>el.checked=false);
+ localStorage.removeItem(KEY);document.getElementById("status").textContent="Formulário limpo.";
+}
+addActivityChecks();
+document.addEventListener("input",()=>{document.getElementById("status").textContent="Há alterações não salvas."});
+document.addEventListener("change",()=>{document.getElementById("status").textContent="Há alterações não salvas."});
+document.addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="s"){e.preventDefault();saveForm()}});
+</script>
+</body>
+</html>
