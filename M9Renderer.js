@@ -17,7 +17,7 @@
   }
 
   function frameProfile(source) {
-    const rare=/(?:^|\\/)rara\\.png(?:[?#].*)?$/i.test(String(source||''));
+    const rare=/(?:^|\/)rara\.png(?:[?#].*)?$/i.test(String(source||''));
     return rare ? {
       vNumber:{x:14.5,y:8},vDate:{x:84.3,y:8.2},vTitle:{x:50,y:75.2},
       vDescription:{x:50,y:83.8},vBriefDescription:{x:50,y:93.4}
