@@ -2307,6 +2307,10 @@
           showDownloadMessage('Informe o ID da pasta do Drive e o nome do arquivo da imagem-base.', true);
           return;
         }
+        if (!layout.framePath || layout.framePath.indexOf('https://raw.githubusercontent.com/fr-pius/BMM/') !== 0) {
+          showDownloadMessage('Selecione uma moldura publicada no repositório BMM do GitHub. Molduras locais não são incluídas no Álbum.', true);
+          return;
+        }
         button.disabled = true;
         try {
           const fixedFields = {};
