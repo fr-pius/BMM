@@ -6,6 +6,7 @@
   <title>Editor de cartas colecionáveis — M9</title>
   <script src="https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
   <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <script src="https://raw.githubusercontent.com/fr-pius/BMM/main/M9Renderer.js"></script>
   <style>
     :root {
       --cw: 7.5cm;
@@ -1071,123 +1072,22 @@
       });
 
       function geometry(el) {
-        const s = getComputedStyle(el);
-        const num = v => parseFloat(v) || 0;
-        return {
-          x: Number.isFinite(parseFloat(el.style.left)) ? parseFloat(el.style.left) : defaults[el.id].x,
-          y: Number.isFinite(parseFloat(el.style.top)) ? parseFloat(el.style.top) : defaults[el.id].y,
-          w: el.offsetWidth / card.clientWidth * 100,
-          h: el.offsetHeight / card.clientHeight * 100,
-          angle: Number.isFinite(parseFloat(el.dataset.angle))
-            ? parseFloat(el.dataset.angle) : (defaults[el.id].angle || 0),
-          align: 'center'
-        };
+        if (!window.BMMCardRenderer) throw new Error('O núcleo compartilhado M9Renderer.js não carregou.');
+        return window.BMMCardRenderer.geometry(el, card, defaults);
       }
 
       const MAX_AUTO_FONT_CQW = 12;
 
       function applyGeom(el, g) {
-        const fixed = defaults[el.id];
-        const x = Number.isFinite(Number(g.x)) ? clamp(Number(g.x), 0, 100) : fixed.x;
-        const y = Number.isFinite(Number(g.y)) ? clamp(Number(g.y), 0, 100) : fixed.y;
-        const isCornerBox = ['vCornerLeft', 'vCornerRight'].includes(el.id);
-        const width = isCornerBox ? 15.5 : g.w;
-        const height = isCornerBox ? 3.6 : g.h;
-        el.style.left = x + '%';
-        el.style.top = y + '%';
-        const angle = Number.isFinite(Number(g.angle)) ? Number(g.angle) : (fixed.angle || 0);
-        el.dataset.angle = String(angle);
-        el.style.transform = 'translate(-50%, -50%) rotate(' + angle + 'deg)';
-        el.style.width = width + '%';
-        el.style.height = height + '%';
-        el.style.right = 'auto';
-        el.style.bottom = 'auto';
-        fitFontToBox(el);
+        if (!window.BMMCardRenderer) throw new Error('O núcleo compartilhado M9Renderer.js não carregou.');
+        return window.BMMCardRenderer.applyGeometry(el, g, card, defaults, fitFontToBox);
       }
 
       // Recalcula a fonte quando o texto ou a geometria da caixa mudar.
       // O navegador determina as quebras de linha conforme o espaço disponível.
       function fitFontToBox(el) {
-        if (!el || !card.clientWidth) return;
-
-        if (!el.offsetWidth || !el.offsetHeight) return;
-
-        const style = getComputedStyle(el);
-        const px = value => parseFloat(value) || 0;
-        const borderX = px(style.borderLeftWidth) + px(style.borderRightWidth);
-        const borderY = px(style.borderTopWidth) + px(style.borderBottomWidth);
-        const boxWidth = Math.max(1, el.offsetWidth - borderX);
-        const boxHeight = Math.max(1, el.offsetHeight - borderY);
-        const text = Array.from(el.childNodes)
-          .filter(node => node.nodeType === Node.TEXT_NODE)
-          .map(node => node.textContent)
-          .join('');
-
-        // Mede o texto em um bloco simples, sem o layout grid da caixa real.
-        // A margem interna é calculada em função de cada tamanho testado.
-        const probe = document.createElement('div');
-        Object.assign(probe.style, {
-          position: 'fixed',
-          left: '-10000px',
-          top: '0',
-          width: boxWidth + 'px',
-          height: 'auto',
-          minWidth: '0',
-          maxWidth: 'none',
-          boxSizing: 'border-box',
-          margin: '0',
-          border: '0',
-          display: 'block',
-          overflow: 'visible',
-          textAlign: 'center',
-          whiteSpace: 'pre-wrap',
-          overflowWrap: 'normal',
-          wordBreak: 'normal',
-          hyphens: 'none',
-          fontFamily: style.fontFamily,
-          fontWeight: style.fontWeight,
-          fontStyle: style.fontStyle,
-          letterSpacing: style.letterSpacing,
-          textTransform: style.textTransform,
-          lineHeight: '1.1',
-          padding: '0'
-        });
-        probe.textContent = text;
-        document.body.appendChild(probe);
-
-        let low = 1;
-        let high = Math.max(1, MAX_AUTO_FONT_CQW / 100 * card.clientWidth);
-        let best = 1;
-
-        for (let i = 0; i < 24; i++) {
-          const mid = (low + high) / 2;
-          probe.style.fontSize = mid + 'px';
-          probe.style.padding = (card.clientWidth * 0.002) + 'px ' + (card.clientWidth * 0.0035) + 'px';
-
-          const measured = probe.getBoundingClientRect();
-          const fitsHeight = measured.height <= boxHeight + 0.25;
-          const fitsWidth = probe.scrollWidth <= boxWidth + 0.25;
-
-          if (fitsHeight && fitsWidth) {
-            best = mid;
-            low = mid;
-          } else {
-            high = mid;
-          }
-        }
-
-        probe.remove();
-
-        // Grava o resultado em pixels, não em cqw.
-        // A pré-visualização e o SVG foreignObject da exportação passam, assim,
-        // a receber exatamente o mesmo tamanho calculado, sem reinterpretar
-        // unidades de container query durante a captura.
-        el.style.fontSize = (best * 0.97) + 'px';
-        el.style.padding = (card.clientWidth * 0.002) + 'px ' +
-          (card.clientWidth * 0.0035) + 'px';
-        el.style.display = 'grid';
-        el.style.placeItems = 'center';
-        el.style.textAlign = 'center';
+        if (!window.BMMCardRenderer) throw new Error('O núcleo compartilhado M9Renderer.js não carregou.');
+        return window.BMMCardRenderer.fitFontToBox(el, card, MAX_AUTO_FONT_CQW);
       }
 
       function choose(el) {
