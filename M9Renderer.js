@@ -132,6 +132,7 @@
       el.textContent=String(value);card.appendChild(el);
     });
     const frame=document.createElement('img');frame.className='bmm-render-frame';frame.alt='Moldura';
+    if(data.frameUrl) frame.crossOrigin='anonymous';
     frame.src=data.frameUrl||'';card.appendChild(frame);
     container.replaceChildren(style,card);
     const boxes=data.boxes||{};
@@ -140,7 +141,27 @@
       const saved=boxes[id]||{};
       applyGeometry(el,{...defaults[id],...saved},card,defaults,(node)=>fitFontToBox(node,card));
     });
-    return {card,ready:Promise.all([art.complete?Promise.resolve():new Promise((res,rej)=>{art.onload=res;art.onerror=rej;}),frame.complete?Promise.resolve():new Promise((res,rej)=>{frame.onload=res;frame.onerror=rej;})])};
+    const waitImage=image=>image.complete&&image.naturalWidth?Promise.resolve():new Promise((resolve,reject)=>{image.onload=resolve;image.onerror=()=>reject(new Error('Não foi possível carregar uma das imagens da figurinha.'));});
+    const ready=Promise.all([waitImage(art),waitImage(frame)]).then(()=>{
+      try{
+        const canvas=document.createElement('canvas');canvas.width=500;canvas.height=700;
+        const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(frame,0,0,500,700);
+        const bands=[[0,0,1,.08],[0,.92,1,.08],[.08,.08,.08,.84],[.92,.08,.08,.84]];
+        const samples=[];
+        bands.forEach(([rx,ry,rw,rh])=>{
+          const pixels=ctx.getImageData(Math.floor(rx*500),Math.floor(ry*700),Math.max(1,Math.floor(rw*500)),Math.max(1,Math.floor(rh*700))).data;
+          for(let i=0;i<pixels.length;i+=4)if(pixels[i+3]>=180)samples.push([pixels[i],pixels[i+1],pixels[i+2]]);
+        });
+        if(samples.length){
+          const median=values=>{values.sort((a,b)=>a-b);const mid=Math.floor(values.length/2);return values.length%2?values[mid]:Math.round((values[mid-1]+values[mid])/2);};
+          const rgb=[0,1,2].map(channel=>median(samples.map(pixel=>pixel[channel])));
+          const hex='#'+rgb.map(value=>value.toString(16).padStart(2,'0')).join('');
+          card.style.setProperty('--bmm-frame-bg',hex);
+        }
+      }catch(error){/* Molduras com CORS restrito mantêm fundo transparente. */}
+      specs.forEach(([id])=>fitFontToBox(card.querySelector('#'+id),card));
+    });
+    return {card,ready};
   }
 
   root.BMMCardRenderer={version:1,defaults:DEFAULTS,clamp,frameProfile,geometry,applyGeometry,fitFontToBox,createCard};
