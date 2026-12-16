@@ -602,9 +602,10 @@
         <button id="exportCardPng" type="button" style="width:100%;margin-top:8px">Exportar card selecionado em PNG</button>
         <button id="exportCardPdf" type="button" style="width:100%;margin-top:8px">Exportar figurinha em PDF individual</button>
         <button id="exportDeckPng" type="button" style="width:100%;margin-top:8px">Exportar backup completo do deck (ZIP)</button>
-        <button id="exportCardAlbum" type="button" style="width:100%;margin-top:8px">Exportar figurinha para o Álbum (ZIP)</button>
+        <button id="exportAlbumModel" type="button" style="width:100%;margin-top:8px">Publicar modelo no Álbum (ZIP de dados)</button>
+        <button id="exportCardAlbum" type="button" style="width:100%;margin-top:8px">Exportar backup individual completo (ZIP antigo)</button>
         <p class="hint">O backup inclui PNG final, projeto editável e imagens originais de cada carta.</p>
-        <p class="hint">A publicação individual exporta diretamente a carta atual do editor; não é necessário salvá-la primeiro em Meus Decks.</p>
+        <p class="hint">O ZIP de dados publica somente o modelo e suas configurações; não contém PNG personalizado nem dados de conquistas. A imagem-base deve estar previamente na pasta indicada do Drive.</p>
       </div>
     </section>
 
@@ -671,6 +672,14 @@
       <input id="deckName" value="Meu primeiro deck" maxlength="70" placeholder="Ex.: Santos e virtudes">
       <label for="deckCardName">Nome do card</label>
       <input id="deckCardName" value="Card 001" maxlength="70" placeholder="Ex.: São Pio de Pietrelcina">
+      <h2>Cadastro do modelo no Álbum</h2>
+      <label for="albumModelId">ID permanente da figurinha</label>
+      <input id="albumModelId" value="" maxlength="40" placeholder="Ex.: 001">
+      <label for="albumDriveFolderId">ID da pasta de imagens no Google Drive</label>
+      <input id="albumDriveFolderId" value="" maxlength="120" placeholder="ID da pasta que contém as imagens-base">
+      <label for="albumImageFileName">Nome do arquivo da imagem-base</label>
+      <input id="albumImageFileName" value="" maxlength="180" placeholder="Ex.: 001.png">
+      <p class="hint">A imagem central que o M9 usa na edição deve corresponder ao arquivo indicado nessa pasta. A moldura é referenciada diretamente no GitHub.</p>
       <button id="saveDeckCard" style="width:100%;margin-top:8px">Salvar card em Meus Decks</button>
       <label for="deckSelect">Decks salvos neste navegador</label>
       <select id="deckSelect"><option value="">Nenhum deck salvo</option></select>
@@ -1378,6 +1387,11 @@
           framePath: val('frameChoice') || '',
           frameData: frameData || (!frameData && frame.src.startsWith('data:') ? frame.src : ''),
           artData: artData || (!artData && art.src.startsWith('data:') ? art.src : ''),
+          album: {
+            modelId: val('albumModelId').trim(),
+            driveFolderId: val('albumDriveFolderId').trim(),
+            imageFileName: val('albumImageFileName').trim()
+          },
           savedAt: new Date().toISOString()
         };
       }
@@ -1518,6 +1532,11 @@
         }
 
         if (data.name) $('layoutName').value = data.name;
+        if (data.album) {
+          $('albumModelId').value = data.album.modelId || '';
+          $('albumDriveFolderId').value = data.album.driveFolderId || '';
+          $('albumImageFileName').value = data.album.imageFileName || '';
+        }
 
         applySavedTextBoxes(data.boxes, Number(data.version) || 1);
         syncText();
@@ -2266,6 +2285,68 @@
         }
       };
 
+      // Publicação leve: somente os dados do modelo necessários ao Álbum.
+      // A imagem-base já deve estar no Drive; conquistas nunca entram neste pacote.
+      $('exportAlbumModel').onclick = async () => {
+        const button = $('exportAlbumModel');
+        const layout = getLayout();
+        const album = layout.album || {};
+        const modelId = String(album.modelId || '').trim();
+        const driveFolderId = String(album.driveFolderId || '').trim();
+        const imageFileName = String(album.imageFileName || '').trim();
+        const cardName = val('deckCardName').trim() || val('layoutName').trim();
+        if (!/^[A-Za-z0-9_-]{1,40}$/.test(modelId)) {
+          showDownloadMessage('Informe um ID permanente válido para a figurinha.', true);
+          return;
+        }
+        if (!driveFolderId || !imageFileName || imageFileName.includes('/') || imageFileName.includes('\\\\')) {
+          showDownloadMessage('Informe o ID da pasta do Drive e o nome do arquivo da imagem-base.', true);
+          return;
+        }
+        button.disabled = true;
+        try {
+          const fixedFields = {};
+          ['number','title','description','briefDescription','cornerLeft','cornerRight']
+            .forEach(id => fixedFields[id] = String(layout.fields && layout.fields[id] || ''));
+          const model = {
+            id: modelId,
+            nome: cardName || modelId,
+            fields: fixedFields,
+            cardSize: Number(layout.cardSize || 7.5),
+            artBg: layout.artBg || '#30213f',
+            autoArtBg: layout.autoArtBg !== false,
+            driveFolderId: driveFolderId,
+            imageFileName: imageFileName,
+            frameUrl: layout.framePath || '',
+            boxes: layout.boxes || {}
+          };
+          const packageIndex = {
+            formato: 'BMM-album-publication',
+            versao: 1,
+            quantidade: 1,
+            gerado_em: new Date().toISOString()
+          };
+          const files = [
+            { name: 'indice.json', data: new TextEncoder().encode(JSON.stringify(packageIndex, null, 2)) },
+            { name: 'figurinhas/' + modelId + '/modelo.json', data: new TextEncoder().encode(JSON.stringify(model, null, 2)) },
+            { name: 'LEIA-ME.txt', data: new TextEncoder().encode(
+              'PUBLICAÇÃO DE MODELO — ÁLBUM LUMEN\\n\\n' +
+              'Este pacote contém somente os dados do modelo. Não inclui imagem PNG personalizada, ilustração, moldura ou conquistas.\\n' +
+              'A imagem-base deve existir previamente na pasta do Google Drive indicada no modelo.\\n' +
+              'ID: ' + modelId + '\\nImagem: ' + imageFileName + '\\n'
+            ) }
+          ];
+          const blob = makeZip(files);
+          offerDownload(blob, 'modelo_' + safeName(modelId) + '_Album_Lumen.zip',
+            'Pacote de dados do modelo ' + modelId + ' pronto para publicação.');
+          $('status').textContent = 'Pacote de dados do modelo ' + modelId + ' exportado. Importe-o no Portal para atualizar Figurinhas.';
+        } catch (error) {
+          showDownloadMessage('Falha ao preparar o pacote de dados: ' + (error && error.message ? error.message : 'erro desconhecido.'), true);
+        } finally {
+          button.disabled = false;
+        }
+      };
+
       // Publicação individual: usa o mesmo pacote de backup e a mesma captura
       // do M9, mas inclui somente a carta escolhida no deck.
       // Publicação individual: exporta o estado atual do editor, sem exigir
@@ -2373,6 +2454,9 @@
         Object.entries(defaults).forEach(([id, g]) => applyGeom($(id), g));
 
         $('cardSize').value = '7.5';
+        $('albumModelId').value = '';
+        $('albumDriveFolderId').value = '';
+        $('albumImageFileName').value = '';
         $('frameChoice').value = '';
         setFrameProfile('');
         frame.removeAttribute('src');
