@@ -1536,6 +1536,10 @@
           $('albumModelId').value = data.album.modelId || '';
           $('albumDriveFolderId').value = data.album.driveFolderId || '';
           $('albumImageFileName').value = data.album.imageFileName || '';
+        } else {
+          $('albumModelId').value = '';
+          $('albumDriveFolderId').value = '';
+          $('albumImageFileName').value = '';
         }
 
         applySavedTextBoxes(data.boxes, Number(data.version) || 1);
@@ -2299,7 +2303,7 @@
           showDownloadMessage('Informe um ID permanente válido para a figurinha.', true);
           return;
         }
-        if (!driveFolderId || !imageFileName || imageFileName.includes('/') || imageFileName.includes('\\\\')) {
+        if (!driveFolderId || !imageFileName || imageFileName.includes('/') || imageFileName.includes(String.fromCharCode(92))) {
           showDownloadMessage('Informe o ID da pasta do Drive e o nome do arquivo da imagem-base.', true);
           return;
         }
