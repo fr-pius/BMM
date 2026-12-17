@@ -2324,7 +2324,8 @@
         }
       };
 
-      refreshDeckLists().catch(() => {});
+      // Não ocultar falhas de leitura: um erro no IndexedDB não pode parecer uma lista vazia.
+      refreshDeckLists().catch(showDeckError);
 
       $('reset').onclick = () => {
         const defaultsText = {
