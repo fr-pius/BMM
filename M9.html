@@ -682,6 +682,7 @@
       <input id="albumImageFileName" value="" maxlength="180" placeholder="Ex.: 001.png">
       <p class="hint">A imagem central que o M9 usa na edição deve corresponder ao arquivo indicado nessa pasta. A moldura é referenciada diretamente no GitHub.</p>
       <button id="saveDeckCard" style="width:100%;margin-top:8px">Salvar card em Meus Decks</button>
+      <button id="connectSharedDeckStorage" type="button" style="width:100%;margin:8px 0">Conectar aos decks salvos fora da Centralce</button>
       <label for="deckSelect">Decks salvos neste navegador</label>
       <select id="deckSelect"><option value="">Nenhum deck salvo</option></select>
       <label for="deckCardSelect">Cards do deck</label>
@@ -1526,9 +1527,12 @@
       // baixo de tamanho do localStorage.
       const deckDbName = 'bmm-meus-decks-db';
       const deckStoreName = 'decks';
+      // Em iframe, o navegador pode particionar o IndexedDB. Quando autorizado,
+      // usamos o IndexedDB não particionado sem migrar nem copiar os decks.
+      let deckIndexedDB = indexedDB;
       function openDeckDb() {
         return new Promise((resolve, reject) => {
-          const request = indexedDB.open(deckDbName, 1);
+          const request = deckIndexedDB.open(deckDbName, 1);
           request.onupgradeneeded = () => {
             const db = request.result;
             if (!db.objectStoreNames.contains(deckStoreName)) {
@@ -2323,6 +2327,26 @@
           $('status').textContent = resultMessage;
         }
       };
+
+      // Solicita, por ação explícita do usuário, acesso ao IndexedDB usado fora do iframe.
+      $('connectSharedDeckStorage').addEventListener('click', async () => {
+        const requestAccess = document.requestStorageAccess;
+        if (typeof requestAccess !== 'function') {
+          $('status').textContent = 'Este navegador não oferece a solicitação de acesso ao IndexedDB compartilhado. Os decks locais deste iframe continuam preservados.';
+          return;
+        }
+        try {
+          const handle = await requestAccess.call(document, { indexedDB: true });
+          if (!handle || !handle.indexedDB || typeof handle.indexedDB.open !== 'function') {
+            throw new Error('O navegador concedeu acesso, mas não disponibilizou o IndexedDB compartilhado.');
+          }
+          deckIndexedDB = handle.indexedDB;
+          await refreshDeckLists();
+          $('status').textContent = 'Acesso ao armazenamento compartilhado concedido. Os decks da BMM foram carregados.';
+        } catch (error) {
+          $('status').textContent = 'Não foi possível acessar os decks compartilhados: ' + (error?.message || 'permissão não concedida') + '. Os dados locais deste iframe não foram alterados.';
+        }
+      });
 
       // Não ocultar falhas de leitura: um erro no IndexedDB não pode parecer uma lista vazia.
       refreshDeckLists().catch(showDeckError);
