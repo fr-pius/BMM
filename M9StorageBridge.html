@@ -57,13 +57,16 @@
             tx = db.transaction(STORE_NAME, action === 'put' || action === 'delete' ? 'readwrite' : 'readonly');
             const store = tx.objectStore(STORE_NAME);
             let request;
-            if (action === 'getAll') request = store.getAll();
+            if (action === 'getAll' || action === 'list') request = store.getAll();
             else if (action === 'get') request = store.get(String(payload.name || ''));
             else if (action === 'put') request = store.put(payload.deck);
             else if (action === 'delete') request = store.delete(String(payload.name || ''));
             else throw new Error('Operação de armazenamento não reconhecida.');
             let result = null;
-            request.onsuccess = () => { result = request.result === undefined ? null : request.result; };
+            request.onsuccess = () => {
+              result = request.result === undefined ? null : request.result;
+              if (action === 'list') result = (result || []).map(deck => ({ name: deck.name }));
+            };
             request.onerror = () => reject(request.error || new Error('Falha ao executar operação no banco de decks.'));
             tx.oncomplete = () => resolve(result);
             tx.onerror = () => reject(tx.error || new Error('Falha na transação do banco de decks.'));
