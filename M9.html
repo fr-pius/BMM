@@ -1613,7 +1613,7 @@
         });
       }
       async function getAllDecks() {
-        if (embeddedM9) return bridgeRequest('getAll');
+        if (embeddedM9) return bridgeRequest('list');
         const db = await openDeckDb();
         return new Promise((resolve, reject) => {
           const tx = db.transaction(deckStoreName, 'readonly');
