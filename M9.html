@@ -1527,12 +1527,69 @@
       // baixo de tamanho do localStorage.
       const deckDbName = 'bmm-meus-decks-db';
       const deckStoreName = 'decks';
-      // Em iframe, o navegador pode particionar o IndexedDB. Quando autorizado,
-      // usamos o IndexedDB não particionado sem migrar nem copiar os decks.
-      let deckIndexedDB = indexedDB;
+      // Dentro da Centralce, o IndexedDB pode ser particionado pelo navegador.
+      // Uma janela auxiliar de primeiro nível acessa o banco original e atende
+      // às operações do M9 por postMessage, sem copiar nem migrar os decks.
+      const embeddedM9 = window.top !== window.self;
+      let deckBridgeWindow = null;
+      let deckBridgeReady = false;
+      let deckBridgeSequence = 0;
+      const deckBridgePending = new Map();
+
+      function bridgeRequest(action, payload = {}) {
+        if (!deckBridgeReady || !deckBridgeWindow || deckBridgeWindow.closed) {
+          return Promise.reject(new Error('Conecte primeiro ao armazenamento compartilhado da BMM.'));
+        }
+        const id = ++deckBridgeSequence;
+        return new Promise((resolve, reject) => {
+          const timeout = setTimeout(() => {
+            deckBridgePending.delete(id);
+            reject(new Error('A janela de armazenamento não respondeu. Verifique se continua aberta.'));
+          }, 20000);
+          deckBridgePending.set(id, { resolve, reject, timeout });
+          try {
+            deckBridgeWindow.postMessage({ type: 'BMM_DECK_BRIDGE_REQUEST', id, action, payload }, location.origin);
+          } catch (error) {
+            clearTimeout(timeout);
+            deckBridgePending.delete(id);
+            reject(error);
+          }
+        });
+      }
+
+      window.addEventListener('message', event => {
+        if (!deckBridgeWindow || event.source !== deckBridgeWindow || event.origin !== location.origin) return;
+        const message = event.data;
+        if (!message || typeof message !== 'object') return;
+
+        if (message.type === 'BMM_DECK_BRIDGE_READY') {
+          deckBridgeReady = true;
+          $('status').textContent = 'Conexão com o armazenamento original estabelecida. Carregando decks…';
+          refreshDeckLists().then(() => {
+            $('status').textContent = 'Conectado ao armazenamento original. Os decks salvos foram carregados.';
+          }).catch(showDeckError);
+          return;
+        }
+
+        if (message.type === 'BMM_DECK_BRIDGE_ERROR') {
+          deckBridgeReady = false;
+          $('status').textContent = 'A janela auxiliar não conseguiu abrir os decks: ' + (message.error || 'erro desconhecido.');
+          return;
+        }
+
+        if (message.type === 'BMM_DECK_BRIDGE_RESPONSE') {
+          const pending = deckBridgePending.get(message.id);
+          if (!pending) return;
+          clearTimeout(pending.timeout);
+          deckBridgePending.delete(message.id);
+          if (message.ok) pending.resolve(message.result);
+          else pending.reject(new Error(message.error || 'Falha no armazenamento compartilhado.'));
+        }
+      });
+
       function openDeckDb() {
         return new Promise((resolve, reject) => {
-          const request = deckIndexedDB.open(deckDbName, 1);
+          const request = indexedDB.open(deckDbName, 1);
           request.onupgradeneeded = () => {
             const db = request.result;
             if (!db.objectStoreNames.contains(deckStoreName)) {
@@ -1556,6 +1613,7 @@
         });
       }
       async function getAllDecks() {
+        if (embeddedM9) return bridgeRequest('getAll');
         const db = await openDeckDb();
         return new Promise((resolve, reject) => {
           const tx = db.transaction(deckStoreName, 'readonly');
@@ -1567,6 +1625,7 @@
         });
       }
       async function getDeck(name) {
+        if (embeddedM9) return bridgeRequest('get', { name });
         const db = await openDeckDb();
         return new Promise((resolve, reject) => {
           const tx = db.transaction(deckStoreName, 'readonly');
@@ -1576,6 +1635,14 @@
           tx.oncomplete = () => db.close();
           tx.onerror = () => { db.close(); reject(tx.error); };
         });
+      }
+      async function putDeck(deck) {
+        if (embeddedM9) return bridgeRequest('put', { deck });
+        return deckTransaction('readwrite', store => store.put(deck));
+      }
+      async function deleteDeck(name) {
+        if (embeddedM9) return bridgeRequest('delete', { name });
+        return deckTransaction('readwrite', store => store.delete(name));
       }
       function safeName(value) {
         return String(value || 'sem-nome').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
@@ -1619,7 +1686,7 @@
           existing.cards[cardName] = getLayout();
           existing.cards[cardName].name = cardName;
           existing.updatedAt = new Date().toISOString();
-          await deckTransaction('readwrite', store => store.put(existing));
+          await putDeck(existing);
           await refreshDeckLists(deckName, cardName);
           $('status').textContent = 'Card “' + cardName + '” salvo no deck “' + deckName + '” neste navegador.';
         } catch (error) { showDeckError(error); }
@@ -1649,10 +1716,10 @@
           if (!deck) return;
           delete deck.cards[cardName];
           if (!Object.keys(deck.cards).length) {
-            await deckTransaction('readwrite', store => store.delete(deckName));
+            await deleteDeck(deckName);
             await refreshDeckLists();
           } else {
-            await deckTransaction('readwrite', store => store.put(deck));
+            await putDeck(deck);
             await refreshDeckLists(deckName);
           }
           $('status').textContent = 'Card excluído de Meus Decks.';
@@ -2328,28 +2395,49 @@
         }
       };
 
-      // Solicita, por ação explícita do usuário, acesso ao IndexedDB usado fora do iframe.
-      $('connectSharedDeckStorage').addEventListener('click', async () => {
-        const requestAccess = document.requestStorageAccess;
-        if (typeof requestAccess !== 'function') {
-          $('status').textContent = 'Este navegador não oferece a solicitação de acesso ao IndexedDB compartilhado. Os decks locais deste iframe continuam preservados.';
+      // A conexão é iniciada por clique, para que o navegador permita abrir
+      // a janela auxiliar de primeiro nível do mesmo domínio da BMM.
+      $('connectSharedDeckStorage').addEventListener('click', () => {
+        if (!embeddedM9) {
+          refreshDeckLists().then(() => {
+            $('status').textContent = 'O M9 está usando diretamente o armazenamento local desta página.';
+          }).catch(showDeckError);
           return;
         }
-        try {
-          const handle = await requestAccess.call(document, { indexedDB: true });
-          if (!handle || !handle.indexedDB || typeof handle.indexedDB.open !== 'function') {
-            throw new Error('O navegador concedeu acesso, mas não disponibilizou o IndexedDB compartilhado.');
+
+        if (deckBridgeWindow && !deckBridgeWindow.closed) {
+          deckBridgeWindow.focus();
+          if (deckBridgeReady) {
+            refreshDeckLists().then(() => {
+              $('status').textContent = 'Conexão ativa. Os decks salvos foram atualizados.';
+            }).catch(showDeckError);
+          } else {
+            $('status').textContent = 'Aguardando a janela auxiliar terminar de abrir o armazenamento…';
           }
-          deckIndexedDB = handle.indexedDB;
-          await refreshDeckLists();
-          $('status').textContent = 'Acesso ao armazenamento compartilhado concedido. Os decks da BMM foram carregados.';
-        } catch (error) {
-          $('status').textContent = 'Não foi possível acessar os decks compartilhados: ' + (error?.message || 'permissão não concedida') + '. Os dados locais deste iframe não foram alterados.';
+          return;
         }
+
+        deckBridgeReady = false;
+        const bridgeUrl = new URL('M9StorageBridge.html', location.href).href;
+        deckBridgeWindow = window.open(
+          bridgeUrl,
+          'bmmDeckStorageBridge',
+          'popup,width=460,height=320,resizable=yes'
+        );
+        if (!deckBridgeWindow) {
+          $('status').textContent = 'O navegador bloqueou a janela auxiliar. Permita pop-ups para fr-pius.github.io e tente novamente.';
+          return;
+        }
+        $('status').textContent = 'Janela auxiliar aberta. Aguardando conexão com os decks originais…';
       });
 
-      // Não ocultar falhas de leitura: um erro no IndexedDB não pode parecer uma lista vazia.
-      refreshDeckLists().catch(showDeckError);
+      // Não abrir um banco particionado vazio no iframe: a conexão explícita
+      // deve ocorrer antes de listar ou gravar qualquer deck.
+      if (embeddedM9) {
+        $('status').textContent = 'Para acessar os decks já salvos na BMM, clique em “Conectar aos decks salvos fora da Centralce”.';
+      } else {
+        refreshDeckLists().catch(showDeckError);
+      }
 
       $('reset').onclick = () => {
         const defaultsText = {
