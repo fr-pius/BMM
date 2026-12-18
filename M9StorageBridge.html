@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Conexão de armazenamento — BMM</title>
+  <style>
+    :root { color-scheme: light; font-family: system-ui, sans-serif; }
+    body { margin: 0; padding: 24px; background: #f3f6f3; color: #203329; }
+    main { max-width: 520px; margin: 20px auto; padding: 24px; background: white; border: 1px solid #d8e2da; border-radius: 14px; }
+    h1 { margin: 0 0 10px; color: #244b38; font-size: 1.3rem; }
+    p { line-height: 1.5; }
+    #status { margin-top: 18px; padding: 12px; border-radius: 8px; background: #edf3ef; }
+    .small { color: #627168; font-size: .9rem; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Armazenamento compartilhado da BMM</h1>
+    <p>Esta janela mantém a conexão entre o M9 da Centralce e os decks salvos na BMM.</p>
+    <p class="small">Mantenha esta janela aberta enquanto utilizar o M9 dentro da Centralce. Pode minimizá-la; não é necessário interagir com ela.</p>
+    <p id="status" role="status">Preparando conexão segura…</p>
+  </main>
+  <script>
+    (() => {
+      'use strict';
+      const DB_NAME = 'bmm-meus-decks-db';
+      const STORE_NAME = 'decks';
+      const status = document.getElementById('status');
+      let dbPromise = null;
+
+      function openDb() {
+        if (dbPromise) return dbPromise;
+        dbPromise = new Promise((resolve, reject) => {
+          const request = indexedDB.open(DB_NAME);
+          request.onupgradeneeded = () => {
+            const db = request.result;
+            if (!db.objectStoreNames.contains(STORE_NAME)) {
+              db.createObjectStore(STORE_NAME, { keyPath: 'name' });
+            }
+          };
+          request.onsuccess = () => resolve(request.result);
+          request.onerror = () => reject(request.error || new Error('Não foi possível abrir o banco de decks.'));
+          request.onblocked = () => reject(new Error('O banco de decks está bloqueado por outra conexão.'));
+        }).catch(error => {
+          dbPromise = null;
+          throw error;
+        });
+        return dbPromise;
+      }
+
+      async function execute(action, payload) {
+        const db = await openDb();
+        return new Promise((resolve, reject) => {
+          let tx;
+          try {
+            tx = db.transaction(STORE_NAME, action === 'put' || action === 'delete' ? 'readwrite' : 'readonly');
+            const store = tx.objectStore(STORE_NAME);
+            let request;
+            if (action === 'getAll') request = store.getAll();
+            else if (action === 'get') request = store.get(String(payload.name || ''));
+            else if (action === 'put') request = store.put(payload.deck);
+            else if (action === 'delete') request = store.delete(String(payload.name || ''));
+            else throw new Error('Operação de armazenamento não reconhecida.');
+            let result = null;
+            request.onsuccess = () => { result = request.result === undefined ? null : request.result; };
+            request.onerror = () => reject(request.error || new Error('Falha ao executar operação no banco de decks.'));
+            tx.oncomplete = () => resolve(result);
+            tx.onerror = () => reject(tx.error || new Error('Falha na transação do banco de decks.'));
+            tx.onabort = () => reject(tx.error || new Error('A transação do banco de decks foi cancelada.'));
+          } catch (error) {
+            reject(error);
+          }
+        });
+      }
+
+      function send(message) {
+        if (!window.opener || window.opener.closed) return;
+        window.opener.postMessage(message, location.origin);
+      }
+
+      window.addEventListener('message', async event => {
+        if (event.source !== window.opener || event.origin !== location.origin) return;
+        const message = event.data;
+        if (!message || message.type !== 'BMM_DECK_BRIDGE_REQUEST' || !Number.isInteger(message.id)) return;
+        try {
+          const result = await execute(message.action, message.payload || {});
+          send({ type: 'BMM_DECK_BRIDGE_RESPONSE', id: message.id, ok: true, result });
+        } catch (error) {
+          send({
+            type: 'BMM_DECK_BRIDGE_RESPONSE',
+            id: message.id,
+            ok: false,
+            error: error && error.message ? error.message : 'Falha no armazenamento compartilhado.'
+          });
+        }
+      });
+
+      openDb().then(() => {
+        status.textContent = 'Conexão pronta. Esta janela pode permanecer minimizada.';
+        send({ type: 'BMM_DECK_BRIDGE_READY' });
+      }).catch(error => {
+        status.textContent = 'Não foi possível abrir os decks: ' + (error.message || 'erro desconhecido.');
+        send({ type: 'BMM_DECK_BRIDGE_ERROR', error: error.message || 'Falha ao abrir o banco.' });
+      });
+
+      window.addEventListener('beforeunload', () => {
+        try { if (dbPromise) dbPromise.then(db => db.close()).catch(() => {}); } catch (_) {}
+      });
+    })();
+  </script>
+</body>
+</html>
