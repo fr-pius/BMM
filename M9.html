@@ -676,11 +676,10 @@
       <h2>Cadastro do modelo no Álbum</h2>
       <label for="albumModelId">ID permanente da figurinha</label>
       <input id="albumModelId" value="" maxlength="40" placeholder="Ex.: 001">
-      <label for="albumDriveFolderId">ID da pasta de imagens no Google Drive</label>
-      <input id="albumDriveFolderId" value="" maxlength="120" placeholder="ID da pasta que contém as imagens-base">
+      <input id="albumDriveFolderId" type="hidden" value="1_S8HHTdi5WZ3UDOX1WCXlU9WiNqv0tv3">
       <label for="albumImageFileName">Nome do arquivo da imagem-base</label>
       <input id="albumImageFileName" value="" maxlength="180" placeholder="Ex.: 001.png">
-      <p class="hint">A imagem central que o M9 usa na edição deve corresponder ao arquivo indicado nessa pasta. A moldura é referenciada diretamente no GitHub.</p>
+      <p class="hint">As imagens-base são procuradas automaticamente na pasta oficial do Álbum no Google Drive. Informe apenas o nome do arquivo (por exemplo, 001.png). A moldura é referenciada diretamente no GitHub.</p>
       <button id="saveDeckCard" style="width:100%;margin-top:8px">Salvar card em Meus Decks</button>
       <button id="connectSharedDeckStorage" type="button" style="width:100%;margin:8px 0">Conectar aos decks salvos fora da Centralce</button>
       <label for="deckSelect">Decks salvos neste navegador</label>
@@ -761,6 +760,7 @@
   <div class="print-sheet" id="printSheet"></div>
 
   <script>
+    const BMM_ALBUM_DRIVE_FOLDER_ID = '1_S8HHTdi5WZ3UDOX1WCXlU9WiNqv0tv3';
     (() => {
       const $ = id => document.getElementById(id);
       const fields = ['number', 'title', 'description', 'briefDescription', 'date', 'child', 'cornerLeft', 'cornerRight'];
@@ -1273,7 +1273,7 @@
           artData: artData || (!artData && art.src.startsWith('data:') ? art.src : ''),
           album: {
             modelId: val('albumModelId').trim(),
-            driveFolderId: val('albumDriveFolderId').trim(),
+            driveFolderId: BMM_ALBUM_DRIVE_FOLDER_ID,
             imageFileName: val('albumImageFileName').trim()
           },
           savedAt: new Date().toISOString()
@@ -1418,11 +1418,11 @@
         if (data.name) $('layoutName').value = data.name;
         if (data.album) {
           $('albumModelId').value = data.album.modelId || '';
-          $('albumDriveFolderId').value = data.album.driveFolderId || '';
+          $('albumDriveFolderId').value = BMM_ALBUM_DRIVE_FOLDER_ID;
           $('albumImageFileName').value = data.album.imageFileName || '';
         } else {
           $('albumModelId').value = '';
-          $('albumDriveFolderId').value = '';
+          $('albumDriveFolderId').value = BMM_ALBUM_DRIVE_FOLDER_ID;
           $('albumImageFileName').value = '';
         }
 
@@ -2250,15 +2250,15 @@
         const layout = getLayout();
         const album = layout.album || {};
         const modelId = String(album.modelId || '').trim();
-        const driveFolderId = String(album.driveFolderId || '').trim();
+        const driveFolderId = BMM_ALBUM_DRIVE_FOLDER_ID;
         const imageFileName = String(album.imageFileName || '').trim();
         const cardName = val('deckCardName').trim() || val('layoutName').trim();
         if (!/^[A-Za-z0-9_-]{1,40}$/.test(modelId)) {
           showDownloadMessage('Informe um ID permanente válido para a figurinha.', true);
           return;
         }
-        if (!driveFolderId || !imageFileName || imageFileName.includes('/') || imageFileName.includes(String.fromCharCode(92))) {
-          showDownloadMessage('Informe o ID da pasta do Drive e o nome do arquivo da imagem-base.', true);
+        if (!imageFileName || imageFileName.includes('/') || imageFileName.includes(String.fromCharCode(92))) {
+          showDownloadMessage('Informe o nome do arquivo da imagem-base (por exemplo, 001.png).', true);
           return;
         }
         if (!layout.framePath || layout.framePath.indexOf('https://raw.githubusercontent.com/fr-pius/BMM/') !== 0) {
@@ -2270,6 +2270,7 @@
           const fixedFields = {};
           ['number','title','description','briefDescription','cornerLeft','cornerRight']
             .forEach(id => fixedFields[id] = String(layout.fields && layout.fields[id] || ''));
+          if (/^\\d{1,2}$/.test(fixedFields.number)) fixedFields.number = fixedFields.number.padStart(2, '0');
           const model = {
             id: modelId,
             nome: cardName || modelId,
