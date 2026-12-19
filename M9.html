@@ -1003,7 +1003,9 @@
       function syncText() {
         for (const id of fields) {
           const el = $('v' + id[0].toUpperCase() + id.slice(1));
-          const v = val(id);
+          const raw = val(id);
+          const v = id === 'number' && /^\\d{1,2}$/.test(raw.trim())
+            ? raw.trim().padStart(2, '0') : raw;
           el.textContent = v;
 
           const handle = document.createElement('span');
