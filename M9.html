@@ -1004,7 +1004,7 @@
         for (const id of fields) {
           const el = $('v' + id[0].toUpperCase() + id.slice(1));
           const raw = val(id);
-          const v = id === 'number' && /^\\d{1,2}$/.test(raw.trim())
+          const v = id === 'number' && /^\d{1,2}$/.test(raw.trim())
             ? raw.trim().padStart(2, '0') : raw;
           el.textContent = v;
 
@@ -2272,7 +2272,7 @@
           const fixedFields = {};
           ['number','title','description','briefDescription','cornerLeft','cornerRight']
             .forEach(id => fixedFields[id] = String(layout.fields && layout.fields[id] || ''));
-          if (/^\\d{1,2}$/.test(fixedFields.number)) fixedFields.number = fixedFields.number.padStart(2, '0');
+          if (/^\d{1,2}$/.test(fixedFields.number)) fixedFields.number = fixedFields.number.padStart(2, '0');
           const model = {
             id: modelId,
             nome: cardName || modelId,
