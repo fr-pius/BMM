@@ -1305,6 +1305,16 @@
         };
       }
 
+      // Cards guardam conteúdo; a geometria pertence aos arranjos visuais.
+      // Assim, mudanças no padrão do editor também valem para cards já existentes.
+      function getDeckCard() {
+        const card = getLayout();
+        delete card.boxes;
+        delete card.boxDefaults;
+        delete card.boxDefaultsVersion;
+        return card;
+      }
+
       // Converte geometrias antigas para o formato percentual usado pelo editor atual.
       // Valores ausentes ou inválidos não são aplicados: a caixa conserva a posição CSS padrão.
       function normalizeSavedGeometry(g) {
@@ -1399,7 +1409,7 @@
         });
       }
 
-      function applyLayout(data) {
+      function applyLayout(data, options = {}) {
         if (!data || data.format !== 'BMM-card-layout') {
           throw Error('Este não parece ser um arquivo de arranjo BMM válido.');
         }
@@ -1467,7 +1477,9 @@
           $('albumImageFileName').value = '';
         }
 
-        applySavedTextBoxes(data.boxes, Number(data.version) || 1, data.boxDefaults || null);
+        if (options.useSavedGeometry !== false) {
+          applySavedTextBoxes(data.boxes, Number(data.version) || 1, data.boxDefaults || null);
+        }
         syncText();
         choose(selected);
         refreshCardView('');
@@ -1724,7 +1736,7 @@
           const cardName = $('deckCardName').value.trim();
           if (!deckName || !cardName) { $('status').textContent = 'Informe o nome do deck e do card.'; return; }
           const existing = await getDeck(deckName) || { name: deckName, cards: {} };
-          existing.cards[cardName] = getLayout();
+          existing.cards[cardName] = getDeckCard();
           existing.cards[cardName].name = cardName;
           existing.updatedAt = new Date().toISOString();
           await putDeck(existing);
@@ -1739,7 +1751,8 @@
           if (!deckName || !cardName) { $('status').textContent = 'Selecione um deck e um card.'; return; }
           const deck = await getDeck(deckName);
           if (!deck?.cards?.[cardName]) { $('status').textContent = 'O card selecionado não foi encontrado.'; return; }
-          applyLayout(deck.cards[cardName]);
+          // Cards antigos podem conter caixas salvas; ignorá-las aplica o padrão visual atual.
+          applyLayout(deck.cards[cardName], { useSavedGeometry: false });
           $('layoutName').value = cardName;
           $('deckName').value = deckName;
           $('deckCardName').value = cardName;
@@ -2122,7 +2135,7 @@
 
         const original = getLayout();
         try {
-          applyLayout(layout);
+          applyLayout(layout, { useSavedGeometry: false });
           $('cardSize').value = exportSize;
           syncSize();
           await refreshCardView('');
@@ -2376,7 +2389,7 @@
         try {
           showDownloadMessage('Preparando a publicação de “' + cardName + '”…');
           original = getLayout();
-          const layout = getLayout();
+          const layout = getDeckCard();
           layout.name = cardName;
           const deckFolder = safeName(deckName) + '/';
           const files = [];
