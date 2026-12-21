@@ -353,6 +353,16 @@
       font-weight: 500;
     }
 
+    .bottom-text {
+      left: 50%;
+      top: 97.35%;
+      transform: translate(-50%, -50%);
+      width: 84%;
+      height: 3.2%;
+      font-size: 2.15cqw;
+      white-space: nowrap;
+    }
+
     .child {
       left: 50%;
       top: 5.8%;
@@ -623,6 +633,7 @@
           <div class="txt title" id="vTitle" data-field="title">Missa conventual<span class="handle"></span></div>
           <div class="txt description" id="vDescription" data-field="description">Reconhece a participação atenta e respeitosa na celebração da Santa Missa.<span class="handle"></span></div>
           <div class="txt brief-description" id="vBriefDescription" data-field="briefDescription">Breve descrição.<span class="handle"></span></div>
+          <div class="txt bottom-text" id="vBottomText" data-field="bottomText"><span class="handle"></span></div>
           <div class="txt receipt-date" id="vDate" data-field="date">16/10/2026<span class="handle"></span></div>
           <div class="txt child" id="vChild" data-field="child">Nome da criança<span class="handle"></span></div>
           <div class="txt corner-left" id="vCornerLeft" data-field="cornerLeft"><span class="handle"></span></div>
@@ -666,6 +677,9 @@
       <input id="cornerLeft" value="" maxlength="60" placeholder="Texto opcional">
       <label for="cornerRight">Texto do canto inferior direito</label>
       <input id="cornerRight" value="" maxlength="60" placeholder="Texto opcional">
+
+      <label for="bottomText">Texto da faixa inferior</label>
+      <input id="bottomText" value="" maxlength="100" placeholder="Texto opcional">
 
       <h2>Meus Decks</h2>
       <a href="album.html" style="display:block;margin:8px 0 14px;padding:10px 12px;border:1px solid #8e7444;border-radius:8px;background:#29263a;color:#f5d99a;text-align:center;text-decoration:none;font-weight:700">Abrir álbum virtual ↗</a>
@@ -763,7 +777,7 @@
     const BMM_ALBUM_DRIVE_FOLDER_ID = '1_S8HHTdi5WZ3UDOX1WCXlU9WiNqv0tv3';
     (() => {
       const $ = id => document.getElementById(id);
-      const fields = ['number', 'title', 'description', 'briefDescription', 'date', 'child', 'cornerLeft', 'cornerRight'];
+      const fields = ['number', 'title', 'description', 'briefDescription', 'date', 'child', 'cornerLeft', 'cornerRight', 'bottomText'];
       const card = $('card');
       const frame = $('frame');
       const art = $('art');
@@ -782,7 +796,8 @@
         vDate: { x: 84.7, y: 7.9, w: 22, h: 5, angle: 0, align: 'center' },
         vChild: { x: 50, y: 5.8, w: 52, h: 3.5, angle: 0, align: 'center' },
         vCornerLeft: { x: 10.5, y: 92.5, w: 15.5, h: 3.6, angle: 45, align: 'center' },
-        vCornerRight: { x: 89.5, y: 92.5, w: 15.5, h: 3.6, angle: -45, align: 'center' }
+        vCornerRight: { x: 89.5, y: 92.5, w: 15.5, h: 3.6, angle: -45, align: 'center' },
+        vBottomText: { x: 50, y: 97.35, w: 84, h: 3.2, angle: 0, align: 'left' }
       };
 
       // Cada moldura possui um perfil próprio para os centros das caixas.
@@ -809,7 +824,8 @@
         vDate: 'Data de recebimento',
         vChild: 'Nome',
         vCornerLeft: 'Texto do canto inferior esquerdo',
-        vCornerRight: 'Texto do canto inferior direito'
+        vCornerRight: 'Texto do canto inferior direito',
+        vBottomText: 'Texto da faixa inferior'
       };
 
       function val(id) {
@@ -2270,7 +2286,7 @@
         button.disabled = true;
         try {
           const fixedFields = {};
-          ['number','title','description','briefDescription','cornerLeft','cornerRight']
+          ['number','title','description','briefDescription','cornerLeft','cornerRight','bottomText']
             .forEach(id => fixedFields[id] = String(layout.fields && layout.fields[id] || ''));
           if (/^\d{1,2}$/.test(fixedFields.number)) fixedFields.number = fixedFields.number.padStart(2, '0');
           const model = {
@@ -2451,7 +2467,8 @@
           date: '16/10/2026',
           child: 'Nome da criança',
           cornerLeft: '',
-          cornerRight: ''
+          cornerRight: '',
+          bottomText: ''
         };
 
         fields.forEach(id => {
