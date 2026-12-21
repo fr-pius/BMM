@@ -1282,13 +1282,17 @@
 
         return {
           format: 'BMM-card-layout',
-          version: 5,
+          version: 6,
+          boxDefaultsVersion: 1,
           name: val('layoutName'),
           cardSize: val('cardSize'),
           artBg: val('artBg'),
           autoArtBg: autoArtBg.checked,
           fields: Object.fromEntries(fields.map(id => [id, val(id)])),
           boxes,
+          boxDefaults: Object.fromEntries(Object.entries(defaults).map(([id, g]) => [id, {
+            x: g.x, y: g.y, w: g.w, h: g.h, angle: g.angle || 0
+          }])),
           framePath: val('frameChoice') || '',
           frameData: frameData || (!frameData && frame.src.startsWith('data:') ? frame.src : ''),
           artData: artData || (!artData && art.src.startsWith('data:') ? art.src : ''),
@@ -1354,7 +1358,13 @@
         });
       }
 
-      function applySavedTextBoxes(boxes, layoutVersion = 1) {
+      // A versão 5 e anteriores salvavam a geometria completa, inclusive os padrões.
+      // O padrão histórico da faixa inferior é conhecido e pode ser migrado sem
+      // confundir a posição padrão com uma personalização do usuário.
+      const LEGACY_BOX_DEFAULTS = {
+        vBottomText: { x: 50, y: 97.35, w: 84, h: 3.2, angle: 0 }
+      };
+      function applySavedTextBoxes(boxes, layoutVersion = 1, savedDefaults = null) {
         if (!boxes || typeof boxes !== 'object') return;
         document.querySelectorAll('.txt').forEach(el => {
           const field = el.dataset.field || '';
@@ -1362,20 +1372,30 @@
           const saved = boxes[el.id] || (field && boxes[field]) ||
             (cap && boxes['v' + cap]);
           const savedGeometry = normalizeSavedGeometry(saved);
-          if (savedGeometry) {
-            // Migração única: versões anteriores à 5 guardavam a data
-            // ligeiramente acima. Atualiza apenas sua coordenada vertical;
-            // depois disso, todos os campos seguem o mesmo fluxo de carga.
-            if (el.id === 'vDate' && layoutVersion < 5) {
-              savedGeometry.y = defaults.vDate.y;
-            }
-            applyGeom(el, {
-              ...defaults[el.id],
+          if (!savedGeometry) return;
+
+          // Com snapshot, somente diferenças em relação ao padrão antigo são
+          // tratadas como personalizações. Sem snapshot, aplica-se a tabela de
+          // migração histórica conhecida, preservando ajustes fora dela.
+          const baseline = savedDefaults?.[el.id] || LEGACY_BOX_DEFAULTS[el.id] || null;
+          const geometryToApply = { ...defaults[el.id] };
+          if (baseline) {
+            ['x', 'y', 'w', 'h', 'angle'].forEach(key => {
+              const before = Number(baseline[key] ?? (key === 'angle' ? 0 : NaN));
+              const after = Number(savedGeometry[key] ?? (key === 'angle' ? 0 : NaN));
+              if (Number.isFinite(after) &&
+                  (!Number.isFinite(before) || Math.abs(after - before) > 0.01)) {
+                geometryToApply[key] = after;
+              }
+            });
+          } else {
+            Object.assign(geometryToApply, {
               x: savedGeometry.x, y: savedGeometry.y,
               w: savedGeometry.w, h: savedGeometry.h,
               angle: savedGeometry.angle
             });
           }
+          applyGeom(el, geometryToApply);
         });
       }
 
@@ -1447,7 +1467,7 @@
           $('albumImageFileName').value = '';
         }
 
-        applySavedTextBoxes(data.boxes, Number(data.version) || 1);
+        applySavedTextBoxes(data.boxes, Number(data.version) || 1, data.boxDefaults || null);
         syncText();
         choose(selected);
         refreshCardView('');
@@ -2302,7 +2322,9 @@
             driveFolderId: driveFolderId,
             imageFileName: imageFileName,
             frameUrl: layout.framePath || '',
-            boxes: layout.boxes || {}
+            boxes: layout.boxes || {},
+            boxDefaults: layout.boxDefaults || {},
+            boxDefaultsVersion: layout.boxDefaultsVersion || 1
           };
           const packageIndex = {
             formato: 'BMM-album-publication',
