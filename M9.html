@@ -355,13 +355,14 @@
 
     .bottom-text {
       left: 50%;
-      top: 98.5%;
+      top: 99%;
       transform: translate(-50%, -50%);
       width: 84%;
-      height: 2.8%;
+      height: 1.8%;
       font-size: 2.15cqw;
+      line-height: 1.2;
       white-space: nowrap;
-      text-transform: uppercase;
+      font-variant-caps: all-small-caps;
       text-align: right;
     }
 
@@ -799,7 +800,7 @@
         vChild: { x: 50, y: 5.8, w: 52, h: 3.5, angle: 0, align: 'center' },
         vCornerLeft: { x: 10.5, y: 92.5, w: 15.5, h: 3.6, angle: 45, align: 'center' },
         vCornerRight: { x: 89.5, y: 92.5, w: 15.5, h: 3.6, angle: -45, align: 'center' },
-        vBottomText: { x: 50, y: 98.5, w: 84, h: 2.8, angle: 0, align: 'right' }
+        vBottomText: { x: 50, y: 99, w: 84, h: 1.8, angle: 0, align: 'right' }
       };
 
       // Cada moldura possui um perfil próprio para os centros das caixas.
@@ -1024,7 +1025,7 @@
           const raw = val(id);
           const v = id === 'number' && /^\d{1,2}$/.test(raw.trim())
             ? raw.trim().padStart(2, '0')
-            : id === 'bottomText' ? raw.toLocaleUpperCase('pt-BR') : raw;
+            : raw;
           el.textContent = v;
 
           const handle = document.createElement('span');
