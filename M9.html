@@ -2180,7 +2180,7 @@
           if (!layout) throw new Error('O card selecionado não foi encontrado.');
 
           original = getLayout();
-          applyLayout(layout);
+          applyLayout(layout, { useSavedGeometry: false });
           // O tamanho escolhido no menu é uma preferência de exportação:
           // não deve ser substituído pelo tamanho gravado no card salvo.
           $('cardSize').value = selectedExportSize;
