@@ -1023,7 +1023,8 @@
           const el = $('v' + id[0].toUpperCase() + id.slice(1));
           const raw = val(id);
           const v = id === 'number' && /^\d{1,2}$/.test(raw.trim())
-            ? raw.trim().padStart(2, '0') : raw;
+            ? raw.trim().padStart(2, '0')
+            : id === 'bottomText' ? raw.toLocaleUpperCase('pt-BR') : raw;
           el.textContent = v;
 
           const handle = document.createElement('span');
