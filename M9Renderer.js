@@ -2,7 +2,7 @@
   'use strict';
 
   const DEFAULTS = {
-    vNumber:{x:14.5,y:7.7,w:22,h:5,angle:0},
+    vNumber:{x:14.5,y:8.2,w:22,h:5,angle:0},
     vTitle:{x:50,y:76.2,w:60,h:5,angle:0},
     vDescription:{x:50,y:84.3,w:76,h:8,angle:0},
     vBriefDescription:{x:50,y:93,w:70,h:4.5,angle:0},
@@ -10,7 +10,7 @@
     vChild:{x:50,y:5.8,w:52,h:3.5,angle:0},
     vCornerLeft:{x:10.5,y:92.5,w:15.5,h:3.6,angle:45},
     vCornerRight:{x:89.5,y:92.5,w:15.5,h:3.6,angle:-45},
-    vBottomText:{x:50,y:99,w:84,h:2.8,angle:0}
+    vBottomText:{x:58,y:99,w:84,h:2.8,angle:0}
   };
 
   const FIELD_SPECS=[
@@ -32,10 +32,10 @@
   function frameProfile(source) {
     const rare=/(?:^|\/)rara\.png(?:[?#].*)?$/i.test(String(source||''));
     return rare ? {
-      vNumber:{x:14.5,y:8},vDate:{x:84.3,y:8.2},vTitle:{x:50,y:75.2},
+      vNumber:{x:14.5,y:8.5},vDate:{x:84.3,y:8.2},vTitle:{x:50,y:75.2},
       vDescription:{x:50,y:83.8},vBriefDescription:{x:50,y:93.4}
     } : {
-      vNumber:{x:14.5,y:7.7},vDate:{x:84.7,y:7.9},vTitle:{x:50,y:76.2},
+      vNumber:{x:14.5,y:8.2},vDate:{x:84.7,y:7.9},vTitle:{x:50,y:76.2},
       vDescription:{x:50,y:84.3},vBriefDescription:{x:50,y:93}
     };
   }
