@@ -205,9 +205,9 @@
     const defaults=JSON.parse(JSON.stringify(DEFAULTS));
     const profile=frameProfile(data.frameUrl||'');
     Object.keys(profile).forEach(key=>{defaults[key]={...defaults[key],...profile[key]};});
-    specs.forEach(([id,key,cls])=>{
+    specs.forEach(([id,key,fieldKey,cls])=>{
       const el=document.createElement('div');el.className='bmm-render-txt bmm-render-'+cls;el.dataset.field=key;el.id=id;
-      let value=fields[key]||'';
+      let value=fields[fieldKey]||'';
       if(key==='child')value=personal.nome||'';
       if(key==='date')value=personal.data||'';
       if(key==='date' && /^\d{4}-\d{2}-\d{2}$/.test(String(value))) {
