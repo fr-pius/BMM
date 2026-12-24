@@ -69,7 +69,7 @@
       position:'fixed',left:'-10000px',top:'0',width:boxWidth+'px',height:'auto',
       minWidth:'0',maxWidth:'none',boxSizing:'border-box',margin:'0',border:'0',
       display:'block',overflow:'visible',textAlign:rightAligned?'right':'center',whiteSpace:rightAligned?'nowrap':'pre-wrap',
-      overflowWrap:'normal',wordBreak:'normal',hyphens:'none',
+      overflowWrap:'anywhere',wordBreak:'normal',hyphens:'none',
       fontFamily:style.fontFamily,fontWeight:style.fontWeight,fontStyle:style.fontStyle,
       letterSpacing:style.letterSpacing,textTransform:style.textTransform,
       lineHeight:'1.1',padding:'0'
@@ -131,7 +131,7 @@
       .bmm-render-art-window{position:absolute;z-index:1;left:10%;top:9%;width:80%;height:61.5%;display:flex;align-items:center;justify-content:center;overflow:hidden;pointer-events:none;background:var(--bmm-frame-bg,transparent)}
       .bmm-render-art-window img{display:block;width:100%;height:100%;object-fit:contain;object-position:center}
       .bmm-render-frame{position:absolute;z-index:5;inset:0;display:block;width:100%;height:100%;object-fit:fill;pointer-events:none}
-      .bmm-render-txt{position:absolute;z-index:8;overflow:hidden;overflow-wrap:normal;padding:.20cqw .35cqw;color:#fff1c9;text-shadow:0 1px 3px #000;line-height:1.1;display:grid;place-items:center;text-align:center;white-space:pre-wrap;cursor:pointer;user-select:text;border:1px dashed transparent}
+      .bmm-render-txt{position:absolute;z-index:8;overflow:hidden;overflow-wrap:anywhere;min-width:0;padding:.20cqw .35cqw;color:#fff1c9;text-shadow:0 1px 3px #000;line-height:1.1;display:grid;place-items:center;text-align:center;white-space:pre-wrap;cursor:pointer;user-select:text;border:1px dashed transparent}
       .bmm-render-txt.selected{border-color:#79d6ff;background:#0b1a2a20}
       .bmm-render-number{font-size:3.2cqw;font-weight:800}
       .bmm-render-date{font-size:2.6cqw;font-weight:750}
