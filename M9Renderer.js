@@ -57,6 +57,7 @@
 
   function fitFontToBox(el,card,maxAutoFontCqw) {
     if(!el||!card||!card.clientWidth||!el.offsetWidth||!el.offsetHeight)return;
+    if(!maxAutoFontCqw) maxAutoFontCqw=el.dataset.field==='number'?14:12;
     const rightAligned=el.dataset.field==='bottomText';
     const style=getComputedStyle(el),px=v=>parseFloat(v)||0;
     const borderX=px(style.borderLeftWidth)+px(style.borderRightWidth);
@@ -133,7 +134,7 @@
       .bmm-render-frame{position:absolute;z-index:5;inset:0;display:block;width:100%;height:100%;object-fit:fill;pointer-events:none}
       .bmm-render-txt{position:absolute;z-index:8;overflow:hidden;overflow-wrap:anywhere;min-width:0;padding:.20cqw .35cqw;color:#fff1c9;text-shadow:0 1px 3px #000;line-height:1.1;display:grid;place-items:center;text-align:center;white-space:pre-wrap;cursor:pointer;user-select:text;border:1px dashed transparent}
       .bmm-render-txt.selected{border-color:#79d6ff;background:#0b1a2a20}
-      .bmm-render-number{font-size:3.2cqw;font-weight:800}
+      .bmm-render-number{font-size:4cqw;font-weight:800}
       .bmm-render-date{font-size:2.6cqw;font-weight:750}
       .bmm-render-title{font-size:4cqw;font-weight:800}
       .bmm-render-description{font-size:2.65cqw}
