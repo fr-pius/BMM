@@ -1891,15 +1891,70 @@
 
           await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
-          let canvas = await window.htmlToImage.toCanvas(card, {
-            width: rect.width,
-            height: rect.height,
-            pixelRatio: pixelWidth / rect.width,
-            backgroundColor: null,
-            cacheBust: true,
-            imagePlaceholder: '',
-            filter: node => !(node.classList && node.classList.contains('handle'))
+          // Congela os estilos já calculados na pré-visualização antes da captura.
+          // O html-to-image serializa o DOM em SVG/foreignObject; sem este passo,
+          // medidas percentuais e unidades de container podem ser recalculadas
+          // durante a rasterização e divergir da carta que o usuário está vendo.
+          const exportHost = document.createElement('div');
+          Object.assign(exportHost.style, {
+            position: 'fixed',
+            left: '-100000px',
+            top: '0',
+            width: rect.width + 'px',
+            height: rect.height + 'px',
+            overflow: 'visible',
+            pointerEvents: 'none',
+            zIndex: '-1'
           });
+          const exportCard = card.cloneNode(true);
+          exportCard.removeAttribute('id');
+          exportCard.querySelectorAll('[id]').forEach(node => node.removeAttribute('id'));
+          exportCard.querySelectorAll('.selected').forEach(node => node.classList.remove('selected'));
+          exportCard.querySelectorAll('.handle').forEach(node => {
+            node.style.setProperty('display', 'none', 'important');
+          });
+
+          const freezeComputedStyles = (source, target) => {
+            const computed = getComputedStyle(source);
+            for (let i = 0; i < computed.length; i++) {
+              const property = computed[i];
+              target.style.setProperty(
+                property,
+                computed.getPropertyValue(property),
+                computed.getPropertyPriority(property)
+              );
+            }
+            const sourceChildren = source.children;
+            const targetChildren = target.children;
+            for (let i = 0; i < sourceChildren.length; i++) {
+              if (targetChildren[i]) freezeComputedStyles(sourceChildren[i], targetChildren[i]);
+            }
+          };
+          freezeComputedStyles(card, exportCard);
+          exportCard.style.setProperty('box-shadow', 'none', 'important');
+          exportHost.appendChild(exportCard);
+          document.body.appendChild(exportHost);
+
+          const exportRect = exportCard.getBoundingClientRect();
+          if (!exportRect.width || !exportRect.height) {
+            exportHost.remove();
+            throw new Error('Não foi possível preservar as dimensões da pré-visualização para a captura.');
+          }
+
+          let canvas;
+          try {
+            canvas = await window.htmlToImage.toCanvas(exportCard, {
+              width: exportRect.width,
+              height: exportRect.height,
+              pixelRatio: pixelWidth / exportRect.width,
+              backgroundColor: null,
+              cacheBust: true,
+              imagePlaceholder: '',
+              filter: node => !(node.classList && node.classList.contains('handle'))
+            });
+          } finally {
+            exportHost.remove();
+          }
           if (!canvas || !canvas.width || !canvas.height) {
             throw new Error('A captura da pré-visualização ficou vazia.');
           }
