@@ -132,10 +132,10 @@
   }
 
   const RENDERER_CSS=`
-      .bmm-render-card{box-sizing:border-box;position:relative;isolation:isolate;overflow:hidden;flex:none;width:var(--bmm-card-w,7.5cm);height:var(--bmm-card-h,10.5cm);background:var(--bmm-frame-bg,transparent);container-type:inline-size;box-shadow:0 12px 35px #0008;touch-action:pan-y}
+      .bmm-render-card{box-sizing:border-box;position:relative;isolation:isolate;overflow:hidden;flex:none;width:var(--bmm-card-w,7.5cm);height:var(--bmm-card-h,10.5cm);background:var(--bmm-frame-bg,var(--frame-bg,transparent));container-type:inline-size;box-shadow:0 12px 35px #0008;touch-action:pan-y}
       .bmm-render-card *{box-sizing:border-box}
-      .bmm-render-card:before{content:"";position:absolute;z-index:0;left:8%;top:8%;width:84%;height:84%;background:var(--bmm-frame-bg,transparent);pointer-events:none}
-      .bmm-render-art-window{position:absolute;z-index:1;left:10%;top:9%;width:80%;height:61.5%;display:flex;align-items:center;justify-content:center;overflow:hidden;pointer-events:none;background:var(--bmm-frame-bg,transparent)}
+      .bmm-render-card:before{content:"";position:absolute;z-index:0;left:8%;top:8%;width:84%;height:84%;background:var(--bmm-frame-bg,var(--frame-bg,transparent));pointer-events:none}
+      .bmm-render-art-window{position:absolute;z-index:1;left:10%;top:9%;width:80%;height:61.5%;display:flex;align-items:center;justify-content:center;overflow:hidden;pointer-events:none;background:var(--bmm-frame-bg,var(--frame-bg,transparent))}
       .bmm-render-art-window img{display:block;width:100%;height:100%;object-fit:contain;object-position:center}
       .bmm-render-frame{position:absolute;z-index:5;inset:0;display:block;width:100%;height:100%;object-fit:fill;pointer-events:none}
       .bmm-render-txt{position:absolute;z-index:8;overflow:hidden;overflow-wrap:anywhere;min-width:0;padding:.20cqw .35cqw;color:#fff1c9;text-shadow:0 1px 3px #000;line-height:1.1;display:grid;place-items:center;text-align:center;white-space:pre-wrap;cursor:pointer;user-select:text;border:1px dashed transparent}
@@ -150,9 +150,36 @@
       .bmm-render-footer{font-size:2.15cqw;white-space:nowrap;text-transform:uppercase;text-align:right}
     `;
 
+  function createFieldElement(spec,data,editor) {
+    const [id,key,fieldKey,cls]=spec;
+    const fields=data.fields||{},personal=data.personalizacao||{};
+    const editorClasses={number:'number',title:'title',description:'description',
+      briefDescription:'brief',date:'date',child:'child',cornerLeft:'corner',
+      cornerRight:'corner',bottomText:'footer'};
+    const el=document.createElement('div');
+    el.className=(editor?'txt ':'')+'bmm-render-txt bmm-render-'+(editor?editorClasses[key]:cls);
+    el.dataset.field=key;
+    el.id=id;
+    let value=fields[fieldKey]||'';
+    if(key==='child')value=personal.nome||(editor?fields.child:'')||'';
+    if(key==='date')value=personal.data||(editor?fields.date:'')||'';
+    if(key==='date' && /^\\d{4}-\\d{2}-\\d{2}$/.test(String(value))) {
+      const parts=String(value).split('-'); value=parts[2]+'/'+parts[1]+'/'+parts[0];
+    }
+    el.textContent=String(value);
+    if(editor){
+      const handle=document.createElement('span');
+      handle.className='handle';
+      handle.setAttribute('aria-hidden','true');
+      el.appendChild(handle);
+    }
+    return el;
+  }
+
   function createEditorFields(container,model) {
     if(!container)throw new Error('Contêiner do editor não informado.');
-    const data=model||{},fields=data.fields||{},personal=data.personalizacao||{};
+    const data=model||{};
+    container.classList.add('bmm-render-card');
     let style=container.querySelector(':scope > style[data-bmm-renderer-style]');
     if(!style){
       style=document.createElement('style');
@@ -161,29 +188,7 @@
       container.prepend(style);
     }
     const fragment=document.createDocumentFragment();
-    const editorClasses={
-      number:'number',title:'title',description:'description',
-      briefDescription:'brief',date:'date',child:'child',
-      cornerLeft:'corner',cornerRight:'corner',bottomText:'footer'
-    };
-    FIELD_SPECS.forEach(([id,key,fieldKey,cls])=>{
-      const el=document.createElement('div');
-      el.className='txt bmm-render-txt bmm-render-'+(editorClasses[key]||cls);
-      el.dataset.field=key;
-      el.id=id;
-      let value=fields[fieldKey]||'';
-      if(key==='child')value=personal.nome||fields.child||'';
-      if(key==='date')value=personal.data||fields.date||'';
-      if(key==='date' && /^\d{4}-\d{2}-\d{2}$/.test(String(value))) {
-        const parts=String(value).split('-'); value=parts[2]+'/'+parts[1]+'/'+parts[0];
-      }
-      el.textContent=String(value);
-      const handle=document.createElement('span');
-      handle.className='handle';
-      handle.setAttribute('aria-hidden','true');
-      el.appendChild(handle);
-      fragment.appendChild(el);
-    });
+    FIELD_SPECS.forEach(spec=>fragment.appendChild(createFieldElement(spec,data,true)));
     const frame=container.querySelector('#frame');
     container.querySelectorAll('.txt').forEach(el=>el.remove());
     container.insertBefore(fragment,frame||null);
@@ -220,16 +225,7 @@
     const defaults=JSON.parse(JSON.stringify(DEFAULTS));
     const profile=frameProfile(data.frameUrl||'');
     Object.keys(profile).forEach(key=>{defaults[key]={...defaults[key],...profile[key]};});
-    specs.forEach(([id,key,fieldKey,cls])=>{
-      const el=document.createElement('div');el.className='bmm-render-txt bmm-render-'+cls;el.dataset.field=key;el.id=id;
-      let value=fields[fieldKey]||'';
-      if(key==='child')value=personal.nome||'';
-      if(key==='date')value=personal.data||'';
-      if(key==='date' && /^\d{4}-\d{2}-\d{2}$/.test(String(value))) {
-        const parts=String(value).split('-'); value=parts[2]+'/'+parts[1]+'/'+parts[0];
-      }
-      el.textContent=String(value);card.appendChild(el);
-    });
+    specs.forEach(spec=>card.appendChild(createFieldElement(spec,data,false)));
     const frame=document.createElement('img');frame.className='bmm-render-frame';frame.alt='Moldura';
     if(data.frameUrl){
       frame.crossOrigin='anonymous';
@@ -285,5 +281,5 @@
     return {card,ready};
   }
 
-  root.BMMCardRenderer={version:4,schemaVersion:3,defaults:DEFAULTS,clamp,frameProfile,geometry,applyGeometry,fitFontToBox,createEditorFields,createCard};
+  root.BMMCardRenderer={version:5,schemaVersion:4,defaults:DEFAULTS,clamp,frameProfile,geometry,applyGeometry,fitFontToBox,createEditorFields,createCard};
 })(typeof window!=='undefined'?window:this);
