@@ -10,7 +10,7 @@
     vChild:{x:50,y:5.8,w:52,h:3.5,angle:0},
     vCornerLeft:{x:10.5,y:92.5,w:15.5,h:3.6,angle:45},
     vCornerRight:{x:89.5,y:92.5,w:15.5,h:3.6,angle:-45},
-    vBottomText:{x:49,y:99,w:66,h:2.8,angle:0}
+    vBottomText:{x:58,y:99,w:84,h:2.8,angle:0}
   };
 
   const FIELD_SPECS=[
