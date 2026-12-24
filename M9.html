@@ -1226,7 +1226,15 @@
       };
 
       fields.forEach(id => $(id).addEventListener('input', syncText));
-      $('cardSize').addEventListener('change', syncSize);
+      // Ao mudar a dimensão física, recalcula também as fontes em pixels.
+      // Apenas atualizar --cw/--ch deixava as fontes com o tamanho anterior,
+      // deformando a composição em relação à moldura e à ilustração.
+      $('cardSize').addEventListener('change', () => {
+        refreshCardView('').catch(error => {
+          $('status').textContent = 'Não foi possível redimensionar a carta: ' +
+            (error?.message || 'erro desconhecido.');
+        });
+      });
 
       function loadFile(input, target, which) {
         input.addEventListener('change', e => {
