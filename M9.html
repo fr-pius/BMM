@@ -6,7 +6,7 @@
   <title>Editor de cartas colecionáveis — M9</title>
   <script src="https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
   <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-  <script src="https://cdn.jsdelivr.net/gh/fr-pius/BMM@bc5b16a7767b7990edc51cb57f6b32dc99b3a49f/M9Renderer.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/gh/fr-pius/BMM@b8a017d5161698962fa421943991dcc63a22903d/M9Renderer.js" crossorigin="anonymous"></script>
   <style>
     :root {
       --cw: 6.3cm;
@@ -198,6 +198,95 @@
       align-items: flex-start;
     }
 
+    .card {
+      position: relative;
+      isolation: isolate;
+      overflow: hidden;
+      flex: none;
+      width: var(--cw);
+      height: var(--ch);
+      /* A cor externa é estimada a partir dos pixels periféricos da própria moldura. */
+      background: var(--frame-bg, transparent);
+      container-type: inline-size;
+      box-shadow: 0 12px 35px #0008;
+      touch-action: pan-y;
+    }
+
+    .card::before {
+      content: "";
+      position: absolute;
+      z-index: 0;
+      left: 8%;
+      top: 8%;
+      width: 84%;
+      height: 84%;
+      /* Preenchimento interno anterior preservado para comparação:
+      background: var(--art-bg, #30213f);
+      */
+      background: var(--frame-bg, transparent);
+      pointer-events: none;
+    }
+
+    .art-window {
+      position: absolute;
+      z-index: 1;
+      left: 10%;
+      top: 9%;
+      width: 80%;
+      height: 61.5%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      pointer-events: none;
+      /* Preenchimento interno anterior preservado para comparação:
+      background: var(--art-bg, #30213f);
+      */
+      background: var(--frame-bg, transparent);
+    }
+
+    .art-window img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      object-position: center;
+    }
+
+    .frame {
+      position: absolute;
+      z-index: 5;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: fill;
+      pointer-events: none;
+    }
+
+    .txt {
+      position: absolute;
+      z-index: 8;
+      overflow: hidden;
+      overflow-wrap: anywhere;
+      min-width: 0;
+      /* Margem interna obrigatória: o texto nunca encosta no contorno da caixa. */
+      padding: 0.20cqw 0.35cqw;
+      color: #fff1c9;
+      text-shadow: 0 1px 3px #000;
+      line-height: 1.1;
+      display: grid;
+      place-items: center;
+      text-align: center;
+      white-space: pre-wrap;
+      cursor: pointer;
+      user-select: text;
+      border: 1px dashed transparent;
+    }
+
+    .txt.selected {
+      border-color: #79d6ff;
+      background: #0b1a2a20;
+    }
+
     .txt .handle {
       display: none;
       position: absolute;
@@ -214,7 +303,100 @@
       display: none;
     }
 
+    .number {
+      left: 14.5%;
+      top: 7.7%;
+      transform: translate(-50%, -50%);
+      width: 22%;
+      height: 5%;
+      font-size: 4cqw;
+      font-weight: 800;
+    }
+
+    .receipt-date {
+      left: 84.7%;
+      top: 7.9%;
+      transform: translate(-50%, -50%);
+      width: 22%;
+      height: 5%;
+      font-size: 2.6cqw;
+      font-weight: 750;
+    }
+
+    .title {
+      left: 50%;
+      top: 76.2%;
+      transform: translate(-50%, -50%);
+      width: 60%;
+      height: 5%;
+      font-size: 4cqw;
+      font-weight: 800;
+    }
+
+    .description {
+      left: 50%;
+      top: 84.3%;
+      transform: translate(-50%, -50%);
+      width: 76%;
+      height: 8%;
+      font-size: 2.65cqw;
+    }
+
+    .brief-description {
+      left: 50%;
+      top: 93%;
+      transform: translate(-50%, -50%);
+      width: 70%;
+      height: 4.5%;
+      font-family: Georgia, 'Times New Roman', serif;
+      font-size: 2.15cqw;
+      font-style: italic;
+      font-weight: 500;
+    }
+
+    .bottom-text {
+      left: 50%;
+      top: 99%;
+      transform: translate(-50%, -50%);
+      width: 84%;
+      height: 2.8%;
+      font-size: 2.15cqw;
+      line-height: 1.2;
+      white-space: nowrap;
+      text-align: right;
+    }
+
+    .child {
+      left: 50%;
+      top: 5.8%;
+      transform: translate(-50%, -50%);
+      width: 52%;
+      height: 3.5%;
+      font-size: 2.1cqw;
+      font-weight: 750;
+    }
+
     /* Caixas diagonais nos cantos inferiores, com leitura da esquerda para a direita. */
+    .corner-left {
+      left: 10.5%;
+      top: 92.5%;
+      transform: translate(-50%, -50%) rotate(45deg);
+      width: 30%;
+      height: 6%;
+      font-size: 2.4cqw;
+      font-weight: 750;
+    }
+
+    .corner-right {
+      left: 89.5%;
+      top: 92.5%;
+      transform: translate(-50%, -50%) rotate(-45deg);
+      width: 30%;
+      height: 6%;
+      font-size: 2.4cqw;
+      font-weight: 750;
+    }
+
     .editor-help {
       max-width: 600px;
       text-align: center;
@@ -442,8 +624,8 @@
       <div class="preview-title">Pré-visualização — centros fixos; selecione uma caixa para ajustar seu tamanho</div>
       <button id="refreshCard" class="refresh-card" type="button">↻ Atualizar carta</button>
       <div class="stage">
-        <div class="card bmm-render-card" id="card">
-          <div class="art-window bmm-render-art-window">
+        <div class="card" id="card">
+          <div class="art-window">
             <img id="art" alt="Ilustração da carta">
           </div>
           <div class="txt number" id="vNumber" data-field="number">007<span class="handle"></span></div>
@@ -456,7 +638,7 @@
           <div class="txt child" id="vChild" data-field="child">Nome da criança<span class="handle"></span></div>
           <div class="txt corner-left" id="vCornerLeft" data-field="cornerLeft"><span class="handle"></span></div>
           <div class="txt corner-right" id="vCornerRight" data-field="cornerRight"><span class="handle"></span></div>
-          <img id="frame" class="frame bmm-render-frame" alt="Moldura decorativa">
+          <img id="frame" class="frame" alt="Moldura decorativa">
         </div>
       </div>
     </section>
@@ -613,7 +795,17 @@
       let frameData = '';
       let artData = '';
 
-      const defaults = JSON.parse(JSON.stringify(window.BMMCardRenderer.defaults));
+      const defaults = {
+        vNumber: { x: 14.5, y: 7.7, w: 22, h: 5, align: 'center' },
+        vTitle: { x: 50, y: 76.2, w: 60, h: 5, align: 'center' },
+        vDescription: { x: 50, y: 84.3, w: 76, h: 8, align: 'center' },
+        vBriefDescription: { x: 50, y: 93, w: 70, h: 4.5, align: 'center' },
+        vDate: { x: 84.7, y: 7.9, w: 22, h: 5, angle: 0, align: 'center' },
+        vChild: { x: 50, y: 5.8, w: 52, h: 3.5, angle: 0, align: 'center' },
+        vCornerLeft: { x: 10.5, y: 92.5, w: 15.5, h: 3.6, angle: 45, align: 'center' },
+        vCornerRight: { x: 89.5, y: 92.5, w: 15.5, h: 3.6, angle: -45, align: 'center' },
+        vBottomText: { x: 50, y: 99, w: 84, h: 2.8, angle: 0, align: 'right' }
+      };
 
       // Cada moldura possui um perfil próprio para os centros das caixas.
       // A caixa do nome da criança é deliberadamente comum a todas as molduras.
@@ -858,8 +1050,6 @@
         const h = w * 1.4;
         document.documentElement.style.setProperty('--cw', w + 'cm');
         document.documentElement.style.setProperty('--ch', h + 'cm');
-        card.style.setProperty('--bmm-card-w', w + 'cm');
-        card.style.setProperty('--bmm-card-h', h + 'cm');
         document.documentElement.style.setProperty('--print-w', w + 'cm');
         document.documentElement.style.setProperty('--print-h', h + 'cm');
       }
@@ -897,6 +1087,8 @@
         return window.BMMCardRenderer.geometry(el, card, defaults);
       }
 
+      const MAX_AUTO_FONT_CQW = 12;
+
       function applyGeom(el, g) {
         if (!window.BMMCardRenderer) throw new Error('O núcleo compartilhado M9Renderer.js não carregou.');
         return window.BMMCardRenderer.applyGeometry(el, g, card, defaults, fitFontToBox);
@@ -906,7 +1098,7 @@
       // O navegador determina as quebras de linha conforme o espaço disponível.
       function fitFontToBox(el) {
         if (!window.BMMCardRenderer) throw new Error('O núcleo compartilhado M9Renderer.js não carregou.');
-        return window.BMMCardRenderer.fitFontToBox(el, card);
+        return window.BMMCardRenderer.fitFontToBox(el, card, el && el.dataset.field === 'number' ? 14 : MAX_AUTO_FONT_CQW);
       }
 
       function choose(el) {
