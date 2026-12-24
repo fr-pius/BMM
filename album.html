@@ -237,6 +237,7 @@
     </div>
   </div>
 
+  <script src="https://cdn.jsdelivr.net/gh/fr-pius/BMM@70c5417e1d10e9a2ab7fc9ea1950ab98894a8a67/M9Renderer.js" crossorigin="anonymous"></script>
   <script>
     (() => {
       'use strict';
@@ -283,151 +284,39 @@
       }
 
 
-      function ajustarTipografia(el, card) {
-        if (!el || !card || !card.clientWidth) return;
-        const rect = el.getBoundingClientRect();
-        if (!rect.width || !rect.height) return;
-
-        const style = getComputedStyle(el);
-        const boxWidth = Math.max(1, rect.width);
-        const boxHeight = Math.max(1, rect.height);
-        const probe = document.createElement('div');
-        Object.assign(probe.style, {
-          position: 'fixed', left: '-10000px', top: '0',
-          width: boxWidth + 'px', height: 'auto',
-          minWidth: '0', maxWidth: 'none', boxSizing: 'border-box',
-          margin: '0', border: '0', display: 'block', overflow: 'visible',
-          textAlign: 'center', whiteSpace: 'pre-wrap', overflowWrap: 'normal',
-          wordBreak: 'normal', hyphens: 'none',
-          fontFamily: style.fontFamily, fontWeight: style.fontWeight,
-          fontStyle: style.fontStyle, letterSpacing: style.letterSpacing,
-          textTransform: style.textTransform, lineHeight: '1.1', padding: '0'
-        });
-        probe.textContent = el.textContent;
-        document.body.appendChild(probe);
-
-        let low = 1;
-        let high = Math.max(1, 12 / 100 * card.clientWidth);
-        let best = 1;
-        for (let i = 0; i < 24; i++) {
-          const mid = (low + high) / 2;
-          probe.style.fontSize = mid + 'px';
-          probe.style.padding = (card.clientWidth * 0.002) + 'px ' +
-            (card.clientWidth * 0.0035) + 'px';
-          const measured = probe.getBoundingClientRect();
-          if (measured.height <= boxHeight + 0.25 && probe.scrollWidth <= boxWidth + 0.25) {
-            best = mid;
-            low = mid;
-          } else {
-            high = mid;
-          }
-        }
-        probe.remove();
-        el.style.fontSize = (best * 0.97 / card.clientWidth * 100) + 'cqw';
-      }
-
-      function ajustarTodasAsFontes(card) {
-        requestAnimationFrame(() => {
-          card.querySelectorAll('.txt').forEach(el => ajustarTipografia(el, card));
-        });
-      }
-
-      function obterCorExterna(moldura, card) {
-        if (!moldura) {
-          card.style.setProperty('--frame-bg', 'transparent');
-          return;
-        }
-        const img = new Image();
-        if (!moldura.startsWith('data:') && !moldura.startsWith('blob:')) {
-          img.crossOrigin = 'anonymous';
-        }
-        img.onload = () => {
-          try {
-            const canvas = document.createElement('canvas');
-            canvas.width = 500;
-            canvas.height = 700;
-            const ctx = canvas.getContext('2d', { willReadFrequently: true });
-            ctx.drawImage(img, 0, 0, 500, 700);
-            const bands = [
-              [0, 0, 1, 0.08], [0, 0.92, 1, 0.08],
-              [0, 0.08, 0.08, 0.84], [0.92, 0.08, 0.08, 0.84]
-            ];
-            const samples = [];
-            for (const [rx, ry, rw, rh] of bands) {
-              const x = Math.max(0, Math.floor(rx * 500));
-              const y = Math.max(0, Math.floor(ry * 700));
-              const w = Math.max(1, Math.floor(rw * 500));
-              const h = Math.max(1, Math.floor(rh * 700));
-              const pixels = ctx.getImageData(x, y, w, h).data;
-              for (let i = 0; i < pixels.length; i += 4) {
-                if (pixels[i + 3] >= 180) samples.push([pixels[i], pixels[i + 1], pixels[i + 2]]);
-              }
-            }
-            if (!samples.length) return;
-            const median = values => {
-              values.sort((a,b) => a-b);
-              const m = Math.floor(values.length / 2);
-              return values.length % 2 ? values[m] : Math.round((values[m-1] + values[m]) / 2);
-            };
-            const rgb = [0,1,2].map(c => median(samples.map(p => p[c])));
-            card.style.setProperty('--frame-bg', '#' + rgb.map(v => v.toString(16).padStart(2,'0')).join(''));
-          } catch (_) {
-            card.style.setProperty('--frame-bg', 'transparent');
-          }
-        };
-        img.onerror = () => card.style.setProperty('--frame-bg', 'transparent');
-        img.src = moldura;
-      }
-
+      // Toda figurinha do Álbum é construída pelo mesmo núcleo M9Renderer.js.
+      // O wrapper mantém apenas o layout da grade/modal; a carta interna é canônica.
       function montarCarta(layout, nome, ampliada = false) {
-        const card = elemento('div', ampliada ? 'modal-card' : 'mini-card');
-        if (ampliada) card.id = 'modalCard';
-        // O M9 grava a cor escolhida/detectada em artBg. Ela é a fonte
-        // correta para reproduzir o fundo, não uma amostragem aproximada da moldura.
-        const corSalva = typeof layout.artBg === 'string' ? layout.artBg.trim() : '';
-        card.style.setProperty('--frame-bg', /^#[0-9a-f]{3,8}$/i.test(corSalva) ? corSalva : 'transparent');
-
-        const janela = elemento('div', 'art-window');
-        if (layout.artData) {
-          const img = elemento('img');
-          img.alt = 'Ilustração de ' + (layout.fields?.title || nome);
-          img.src = layout.artData;
-          janela.appendChild(img);
-        }
-        card.appendChild(janela);
-
-        const campos = layout.fields || {};
-        const valorData = campos.date ?? campos.receiptDate ?? campos.receivedDate ??
+        if (!window.BMMCardRenderer) throw new Error('O núcleo compartilhado M9Renderer.js não carregou.');
+        const host = elemento('div', ampliada ? 'modal-card' : 'mini-card');
+        if (ampliada) host.id = 'modalCard';
+        const fields = { ...(layout.fields || {}) };
+        const valorData = fields.date ?? fields.receiptDate ?? fields.receivedDate ??
           layout.date ?? layout.receiptDate ?? layout.receivedDate ?? '';
-        const textos = [
-          ['vNumber','number','number'],
-          ['vDate','date','receipt-date'],
-          ['vTitle','title','title'],
-          ['vDescription','description','description'],
-          ['vBriefDescription','briefDescription','brief-description'],
-          ['vChild','child','child']
-        ];
-        for (const [id, field, classe] of textos) {
-          let value = field === 'date' ? valorData : campos[field];
-          if (field === 'briefDescription' && value === undefined) value = 'Breve descrição.';
-          const el = elemento('div', 'txt ' + classe, value || '');
-          // O álbum usa sempre as coordenadas fixas do modelo visual.
-          // Geometrias/arranjos gravados no editor não alteram a posição das caixas.
-          card.appendChild(el);
+        fields.date = valorData;
+        const model = {
+          fields,
+          personalizacao: {
+            nome: fields.child || layout.childName || '',
+            data: valorData
+          },
+          imageDataUrl: layout.artData || '',
+          frameUrl: layout.frameData || layout.framePath || '',
+          frameBg: typeof layout.artBg === 'string' ? layout.artBg : 'transparent',
+          cardSize: 7.5,
+          boxes: {},
+          boxDefaults: {}
+        };
+        const rendered = window.BMMCardRenderer.createCard(host, model);
+        rendered.ready.catch(error => console.warn('Não foi possível concluir a renderização da figurinha:', error));
+        const card = host.querySelector('.bmm-render-card');
+        if (card) {
+          card.style.width = '100%';
+          card.style.height = '100%';
+          card.style.aspectRatio = '5 / 7';
+          card.style.boxShadow = 'none';
         }
-
-        const molduraSrc = layout.frameData || layout.framePath || '';
-        if (molduraSrc) {
-          const frame = elemento('img', 'moldura');
-          frame.alt = '';
-          frame.src = molduraSrc;
-          card.appendChild(frame);
-          // Só tenta estimar a cor da moldura quando o layout não possui
-          // uma cor artBg salva pelo M9.
-          if (!/^#[0-9a-f]{3,8}$/i.test(corSalva)) obterCorExterna(molduraSrc, card);
-        }
-        ajustarTodasAsFontes(card);
-        return card;
+        return host;
       }
 
       function abrirModal(item) {
