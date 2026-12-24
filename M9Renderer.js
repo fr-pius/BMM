@@ -285,5 +285,5 @@
     return {card,ready};
   }
 
-  root.BMMCardRenderer={version:3,schemaVersion:3,defaults:DEFAULTS,clamp,frameProfile,geometry,applyGeometry,fitFontToBox,createEditorFields,createCard};
+  root.BMMCardRenderer={version:4,schemaVersion:3,defaults:DEFAULTS,clamp,frameProfile,geometry,applyGeometry,fitFontToBox,createEditorFields,createCard};
 })(typeof window!=='undefined'?window:this);
