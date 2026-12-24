@@ -6,7 +6,7 @@
   <title>Editor de cartas colecionáveis — M9</title>
   <script src="https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
   <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-  <script src="https://cdn.jsdelivr.net/gh/fr-pius/BMM@d69137273beb33c4b02d0e30700df7156d11fd38/M9Renderer.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/gh/fr-pius/BMM@62b15540f7ed478a4ceaed86e5ac22e3d230ea6a/M9Renderer.js" crossorigin="anonymous"></script>
   <style>
     :root {
       --cw: 6.3cm;
@@ -783,6 +783,13 @@
       const art = $('art');
       const artBg = $('artBg');
       const autoArtBg = $('autoArtBg');
+
+      // O núcleo compartilhado constrói os mesmos campos visuais usados pelo Álbum.
+      // O invólucro do editor, a moldura e a janela da ilustração permanecem intactos.
+      if (!window.BMMCardRenderer) throw new Error('O núcleo compartilhado M9Renderer.js não carregou.');
+      window.BMMCardRenderer.createEditorFields(card, {
+        fields: Object.fromEntries(fields.map(id => [id, val(id)]))
+      });
 
       let selected = null;
       let frameData = '';
