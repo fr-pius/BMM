@@ -13,6 +13,18 @@
     vBottomText:{x:50,y:99,w:84,h:2.8,angle:0}
   };
 
+  const FIELD_SPECS=[
+    ['vNumber','number','number','number'],
+    ['vTitle','title','title','title'],
+    ['vDescription','description','description','description'],
+    ['vBriefDescription','briefDescription','briefDescription','brief'],
+    ['vDate','date','date','date'],
+    ['vChild','child','child','child'],
+    ['vCornerLeft','cornerLeft','cornerLeft','corner'],
+    ['vCornerRight','cornerRight','cornerRight','corner'],
+    ['vBottomText','bottomText','bottomText','footer']
+  ];
+
   function clamp(n,min,max) {
     return Math.min(max,Math.max(min,Number.isFinite(n)?n:min));
   }
@@ -119,6 +131,40 @@
     return overrides;
   }
 
+  function createEditorFields(container,model) {
+    if(!container)throw new Error('Contêiner do editor não informado.');
+    const data=model||{},fields=data.fields||{},personal=data.personalizacao||{};
+    const fragment=document.createDocumentFragment();
+    FIELD_SPECS.forEach(([id,key,fieldKey,cls])=>{
+      const el=document.createElement('div');
+      const editorClass=({
+        number:'number',title:'title',description:'description',
+        briefDescription:'brief-description',date:'receipt-date',
+        child:'child',cornerLeft:'corner-left',cornerRight:'corner-right',
+        bottomText:'bottom-text'
+      })[key];
+      el.className='txt '+editorClass;
+      el.dataset.field=key;
+      el.id=id;
+      let value=fields[fieldKey]||'';
+      if(key==='child')value=personal.nome||fields.child||'';
+      if(key==='date')value=personal.data||fields.date||'';
+      if(key==='date' && /^\\d{4}-\\d{2}-\\d{2}$/.test(String(value))) {
+        const parts=String(value).split('-'); value=parts[2]+'/'+parts[1]+'/'+parts[0];
+      }
+      el.textContent=String(value);
+      const handle=document.createElement('span');
+      handle.className='handle';
+      handle.setAttribute('aria-hidden','true');
+      el.appendChild(handle);
+      fragment.appendChild(el);
+    });
+    const frame=container.querySelector('#frame');
+    container.querySelectorAll('.txt').forEach(el=>el.remove());
+    container.insertBefore(fragment,frame||null);
+    return FIELD_SPECS.map(([id])=>container.querySelector('#'+id));
+  }
+
   function createCard(container,model) {
     if(!container)throw new Error('Contêiner do renderizador não informado.');
     const data=model||{},fields=data.fields||{},personal=data.personalizacao||{};
@@ -155,13 +201,7 @@
       const art=document.createElement('img');art.alt='Ilustração da figurinha';
       art.src=imageSource;artWindow.appendChild(art);card.appendChild(artWindow);
     }
-    const specs=[
-      ['vNumber','number','number'],['vTitle','title','title'],
-      ['vDescription','description','description'],['vBriefDescription','briefDescription','brief'],
-      ['vDate','date','date'],['vChild','child','child'],
-      ['vCornerLeft','cornerLeft','corner'],['vCornerRight','cornerRight','corner'],
-      ['vBottomText','bottomText','footer']
-    ];
+    const specs=FIELD_SPECS;
     const defaults=JSON.parse(JSON.stringify(DEFAULTS));
     const profile=frameProfile(data.frameUrl||'');
     Object.keys(profile).forEach(key=>{defaults[key]={...defaults[key],...profile[key]};});
@@ -230,5 +270,5 @@
     return {card,ready};
   }
 
-  root.BMMCardRenderer={version:2,schemaVersion:2,defaults:DEFAULTS,clamp,frameProfile,geometry,applyGeometry,fitFontToBox,createCard};
+  root.BMMCardRenderer={version:3,schemaVersion:3,defaults:DEFAULTS,clamp,frameProfile,geometry,applyGeometry,fitFontToBox,createEditorFields,createCard};
 })(typeof window!=='undefined'?window:this);
