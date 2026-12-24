@@ -9,12 +9,12 @@
   <script src="https://cdn.jsdelivr.net/gh/fr-pius/BMM@f72792595b7e9bf5e1f441cbec60722541af5a6e/M9Renderer.js" crossorigin="anonymous"></script>
   <style>
     :root {
-      --cw: 7.5cm;
-      --ch: 10.5cm;
+      --cw: 6.3cm;
+      --ch: 8.82cm;
       --gold: #d9b56a;
       --dark: #111426;
-      --print-w: 7.5cm;
-      --print-h: 10.5cm;
+      --print-w: 6.3cm;
+      --print-h: 8.82cm;
       --art-bg: #30213f;
     }
 
@@ -266,7 +266,8 @@
       position: absolute;
       z-index: 8;
       overflow: hidden;
-      overflow-wrap: normal;
+      overflow-wrap: anywhere;
+      min-width: 0;
       /* Margem interna obrigatória: o texto nunca encosta no contorno da caixa. */
       padding: 0.20cqw 0.35cqw;
       color: #fff1c9;
@@ -308,7 +309,7 @@
       transform: translate(-50%, -50%);
       width: 22%;
       height: 5%;
-      font-size: 3.2cqw;
+      font-size: 4cqw;
       font-weight: 800;
     }
 
@@ -345,7 +346,7 @@
       left: 50%;
       top: 93%;
       transform: translate(-50%, -50%);
-      width: 76%;
+      width: 70%;
       height: 4.5%;
       font-family: Georgia, 'Times New Roman', serif;
       font-size: 2.15cqw;
@@ -574,10 +575,7 @@
       <h2>Dimensão e moldura</h2>
       <label for="cardSize">Dimensão da carta</label>
       <select id="cardSize">
-        <option value="6.3">6,3 × 8,82 cm</option>
-        <option value="7.5" selected>7,5 × 10,5 cm</option>
-        <option value="8">8 × 11,2 cm</option>
-        <option value="9">9 × 12,6 cm</option>
+        <option value="6.3" selected>6,3 × 8,82 cm</option>
       </select>
 
       <label for="frameChoice">Moldura do repositório</label>
@@ -1040,7 +1038,8 @@
       }
 
       function syncSize() {
-        const w = Number(val('cardSize'));
+        const w = 6.3;
+        $('cardSize').value = '6.3';
         const h = w * 1.4;
         document.documentElement.style.setProperty('--cw', w + 'cm');
         document.documentElement.style.setProperty('--ch', h + 'cm');
@@ -1092,7 +1091,7 @@
       // O navegador determina as quebras de linha conforme o espaço disponível.
       function fitFontToBox(el) {
         if (!window.BMMCardRenderer) throw new Error('O núcleo compartilhado M9Renderer.js não carregou.');
-        return window.BMMCardRenderer.fitFontToBox(el, card, MAX_AUTO_FONT_CQW);
+        return window.BMMCardRenderer.fitFontToBox(el, card, el && el.dataset.field === 'number' ? 14 : MAX_AUTO_FONT_CQW);
       }
 
       function choose(el) {
@@ -1844,7 +1843,7 @@
         syncSize();
         const widthCm = Number(val('cardSize'));
         const heightCm = widthCm * 1.4;
-        if (![6.3, 7.5, 8, 9].includes(widthCm)) {
+        if (widthCm !== 6.3) {
           throw new Error('Selecione uma dimensão válida para a carta antes de exportar.');
         }
         // Exportação em 600 dpi: mantém a medida física, mas rasteriza texto
@@ -2337,7 +2336,7 @@
             id: modelId,
             nome: cardName || modelId,
             fields: fixedFields,
-            cardSize: Number(layout.cardSize || 7.5),
+            cardSize: 6.3,
             artBg: layout.artBg || '#30213f',
             autoArtBg: layout.autoArtBg !== false,
             driveFolderId: driveFolderId,
@@ -2523,7 +2522,7 @@
 
         Object.entries(defaults).forEach(([id, g]) => applyGeom($(id), g));
 
-        $('cardSize').value = '7.5';
+        $('cardSize').value = '6.3';
         $('albumModelId').value = '';
         $('albumDriveFolderId').value = '';
         $('albumImageFileName').value = '';
@@ -2550,7 +2549,8 @@
         sheet.classList.remove('single-pdf');
         sheet.replaceChildren();
 
-        const w = Number(val('cardSize'));
+        const w = 6.3;
+        $('cardSize').value = '6.3';
         const h = w * 1.4;
         document.documentElement.style.setProperty('--print-w', w + 'cm');
         document.documentElement.style.setProperty('--print-h', h + 'cm');
@@ -2593,9 +2593,10 @@
             throw new Error('A biblioteca de PDF não carregou. Atualize a página e tente novamente.');
           }
           await refreshCardView('');
-          const w = Number(val('cardSize'));
+          const w = 6.3;
+          $('cardSize').value = '6.3';
           const h = w * 1.4;
-          if (![6.3, 7.5, 8, 9].includes(w)) {
+          if (w !== 6.3) {
             throw new Error('Selecione uma dimensão válida para a figurinha.');
           }
 
