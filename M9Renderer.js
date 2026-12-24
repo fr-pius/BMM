@@ -149,9 +149,12 @@
     card.style.setProperty('--bmm-card-w',size+'cm');
     card.style.setProperty('--bmm-card-h',(size*1.4)+'cm');
     card.style.setProperty('--bmm-frame-bg',data.frameBg||'transparent');
-    const artWindow=document.createElement('div');artWindow.className='bmm-render-art-window';
-    const art=document.createElement('img');art.alt='Ilustração da figurinha';
-    art.src=data.imageDataUrl||data.imageUrl||'';artWindow.appendChild(art);card.appendChild(artWindow);
+    const imageSource=data.imageDataUrl||data.imageUrl||'';
+    if(imageSource){
+      const artWindow=document.createElement('div');artWindow.className='bmm-render-art-window';
+      const art=document.createElement('img');art.alt='Ilustração da figurinha';
+      art.src=imageSource;artWindow.appendChild(art);card.appendChild(artWindow);
+    }
     const specs=[
       ['vNumber','number','number'],['vTitle','title','title'],
       ['vDescription','description','description'],['vBriefDescription','briefDescription','brief'],
@@ -199,8 +202,9 @@
       image.addEventListener('load',onLoad,{once:true});image.addEventListener('error',onError,{once:true});
       if(image.complete&&image.naturalWidth)finish();
     });
+    const art=card.querySelector('.bmm-render-art-window img');
     const ready=Promise.all([
-      waitImage(art,'a ilustração do Drive'),
+      art?waitImage(art,'a ilustração do Drive'):Promise.resolve(),
       frameUrl?waitImage(frame,'a moldura do GitHub'):Promise.resolve()
     ]).then(()=>{
       if(frameUrl){
