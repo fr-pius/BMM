@@ -2116,6 +2116,12 @@
         const folder = deckFolder + 'cartas/' + safeName(cardName) + '/';
         const project = JSON.parse(JSON.stringify(layout));
         project.name = cardName;
+        // O backup de uma figurinha representa somente seu conteúdo.
+        // Geometrias antigas pertencem aos arranjos e não devem reaparecer
+        // ao importar ou restaurar um card do deck.
+        delete project.boxes;
+        delete project.boxDefaults;
+        delete project.boxDefaultsVersion;
 
         const frameResource = await appendProjectResource(
           files, project.frameData || '', project.framePath || '', folder, 'moldura'
@@ -2316,7 +2322,7 @@
       // A imagem-base já deve estar no Drive; conquistas nunca entram neste pacote.
       $('exportAlbumModel').onclick = async () => {
         const button = $('exportAlbumModel');
-        const layout = getLayout();
+        const layout = getDeckCard();
         const album = layout.album || {};
         const modelId = String(album.modelId || '').trim();
         const driveFolderId = BMM_ALBUM_DRIVE_FOLDER_ID;
@@ -2349,10 +2355,9 @@
             autoArtBg: layout.autoArtBg !== false,
             driveFolderId: driveFolderId,
             imageFileName: imageFileName,
-            frameUrl: layout.framePath || '',
-            boxes: layout.boxes || {},
-            boxDefaults: layout.boxDefaults || {},
-            boxDefaultsVersion: layout.boxDefaultsVersion || 1
+            frameUrl: layout.framePath || ''
+            // O Álbum usa sempre o padrão visual atual do renderizador.
+            // As geometrias personalizadas continuam exclusivas dos arranjos.
           };
           const packageIndex = {
             formato: 'BMM-album-publication',
