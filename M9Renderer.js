@@ -153,11 +153,8 @@
   function createFieldElement(spec,data,editor) {
     const [id,key,fieldKey,cls]=spec;
     const fields=data.fields||{},personal=data.personalizacao||{};
-    const editorClasses={number:'number',title:'title',description:'description',
-      briefDescription:'brief',date:'date',child:'child',cornerLeft:'corner',
-      cornerRight:'corner',bottomText:'footer'};
     const el=document.createElement('div');
-    el.className=(editor?'txt ':'')+'bmm-render-txt bmm-render-'+(editor?editorClasses[key]:cls);
+    el.className=(editor?'txt ':'')+'bmm-render-txt bmm-render-'+cls;
     el.dataset.field=key;
     el.id=id;
     let value=fields[fieldKey]||'';
