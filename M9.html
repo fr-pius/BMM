@@ -613,17 +613,7 @@
       let frameData = '';
       let artData = '';
 
-      const defaults = {
-        vNumber: { x: 14.5, y: 7.7, w: 22, h: 5, align: 'center' },
-        vTitle: { x: 50, y: 76.2, w: 60, h: 5, align: 'center' },
-        vDescription: { x: 50, y: 84.3, w: 76, h: 8, align: 'center' },
-        vBriefDescription: { x: 50, y: 93, w: 70, h: 4.5, align: 'center' },
-        vDate: { x: 84.7, y: 7.9, w: 22, h: 5, angle: 0, align: 'center' },
-        vChild: { x: 50, y: 5.8, w: 52, h: 3.5, angle: 0, align: 'center' },
-        vCornerLeft: { x: 10.5, y: 92.5, w: 15.5, h: 3.6, angle: 45, align: 'center' },
-        vCornerRight: { x: 89.5, y: 92.5, w: 15.5, h: 3.6, angle: -45, align: 'center' },
-        vBottomText: { x: 50, y: 99, w: 84, h: 2.8, angle: 0, align: 'right' }
-      };
+      const defaults = JSON.parse(JSON.stringify(window.BMMCardRenderer.defaults));
 
       // Cada moldura possui um perfil próprio para os centros das caixas.
       // A caixa do nome da criança é deliberadamente comum a todas as molduras.
@@ -907,8 +897,6 @@
         return window.BMMCardRenderer.geometry(el, card, defaults);
       }
 
-      const MAX_AUTO_FONT_CQW = 12;
-
       function applyGeom(el, g) {
         if (!window.BMMCardRenderer) throw new Error('O núcleo compartilhado M9Renderer.js não carregou.');
         return window.BMMCardRenderer.applyGeometry(el, g, card, defaults, fitFontToBox);
@@ -918,7 +906,7 @@
       // O navegador determina as quebras de linha conforme o espaço disponível.
       function fitFontToBox(el) {
         if (!window.BMMCardRenderer) throw new Error('O núcleo compartilhado M9Renderer.js não carregou.');
-        return window.BMMCardRenderer.fitFontToBox(el, card, el && el.dataset.field === 'number' ? 14 : MAX_AUTO_FONT_CQW);
+        return window.BMMCardRenderer.fitFontToBox(el, card);
       }
 
       function choose(el) {
