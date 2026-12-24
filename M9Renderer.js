@@ -174,7 +174,7 @@
       let value=fields[fieldKey]||'';
       if(key==='child')value=personal.nome||fields.child||'';
       if(key==='date')value=personal.data||fields.date||'';
-      if(key==='date' && /^\\d{4}-\\d{2}-\\d{2}$/.test(String(value))) {
+      if(key==='date' && /^\d{4}-\d{2}-\d{2}$/.test(String(value))) {
         const parts=String(value).split('-'); value=parts[2]+'/'+parts[1]+'/'+parts[0];
       }
       el.textContent=String(value);
