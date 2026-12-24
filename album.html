@@ -110,31 +110,7 @@
       left: 8%; top: 8%; width: 84%; height: 84%;
       background: var(--frame-bg, transparent); pointer-events: none;
     }
-    .art-window {
-      position: absolute; z-index: 1; left: 10%; top: 9%; width: 80%; height: 61.5%;
-      display: flex; align-items: center; justify-content: center; overflow: hidden;
-      background: var(--frame-bg, transparent);
-    }
-    .art-window img { width: 100%; height: 100%; object-fit: contain; object-position: center; }
-    .moldura { position: absolute; z-index: 5; inset: 0; width: 100%; height: 100%; object-fit: fill; pointer-events: none; }
-    .txt {
-      position: absolute; z-index: 8; overflow: hidden; overflow-wrap: normal;
-      padding: 0.20cqw 0.35cqw;
-      color: #fff1c9; text-shadow: 0 1px 3px #000;
-      line-height: 1.1; display: grid; place-items: center;
-      text-align: center; white-space: pre-wrap; pointer-events: none;
-    }
     /* Cada caixa tem centro fixo no modelo; posições salvas no editor são ignoradas. */
-    .number { left:19%;top:5.75%;transform:translate(-50%,-50%);width:22%;height:3.5%;font-size:3.2cqw;font-weight:800; }
-    .receipt-date { left:77%;top:5.75%;transform:translate(-50%,-50%);width:30%;height:3.5%;font-size:2.6cqw;font-weight:750; }
-    .title { left:50%;top:73%;transform:translate(-50%,-50%);width:60%;height:5%;font-size:4cqw;font-weight:800; }
-    .description { left:50%;top:80%;transform:translate(-50%,-50%);width:66%;height:6%;font-size:2.65cqw; }
-    .brief-description {
-      left:50%;top:86.5%;transform:translate(-50%,-50%);width:66%;height:5%;
-      font-family: Georgia, 'Times New Roman', serif;
-      font-size:2.15cqw;font-style:italic;font-weight:500;
-    }
-    .child { left:50%;top:93.5%;transform:translate(-50%,-50%);width:60%;height:3%;font-size:2.1cqw;font-weight:750; }
     .nome-card {
       margin: 9px 2px 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
       color: #f6e6c5; font-size: .9rem; font-weight: 650; text-align: center;
@@ -166,7 +142,6 @@
       container-type: inline-size; background: #30213f;
       box-shadow: 0 18px 60px #000b;
     }
-    .modal-card .art-window { left:10%;top:9%;width:80%;height:61.5%; }
     .fechar { align-self: flex-end; border-color: #82704d; background: #292d40; }
     #modalNome { color: #f4dfb1; text-align: center; }
     @media (max-width: 760px) {
