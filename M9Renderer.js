@@ -8,8 +8,8 @@
     vBriefDescription:{x:50,y:93,w:70,h:4.5,angle:0},
     vDate:{x:84.7,y:7.9,w:22,h:5,angle:0},
     vChild:{x:50,y:5.8,w:52,h:3.5,angle:0},
-    vCornerLeft:{x:10.5,y:92.5,w:15.5,h:3.6,angle:45},
-    vCornerRight:{x:89.5,y:92.5,w:15.5,h:3.6,angle:-45},
+    vCornerLeft:{x:10.5,y:92.5,w:15.5,h:3.2,angle:45},
+    vCornerRight:{x:89.5,y:92.5,w:15.5,h:3.2,angle:-45},
     vBottomText:{x:49,y:99,w:66,h:2.8,angle:0}
   };
 
@@ -57,7 +57,7 @@
     const x=Number.isFinite(Number(g.x))?clamp(Number(g.x),0,100):d.x;
     const y=Number.isFinite(Number(g.y))?clamp(Number(g.y),0,100):d.y;
     const corner=['vCornerLeft','vCornerRight'].includes(el.id);
-    const w=corner?15.5:g.w, h=corner?3.6:g.h;
+    const w=corner?15.5:g.w, h=corner?3.2:g.h;
     el.style.left=x+'%'; el.style.top=y+'%';
     const angle=Number.isFinite(Number(g.angle))?Number(g.angle):(d.angle||0);
     el.dataset.angle=String(angle);
