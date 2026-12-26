@@ -6,7 +6,7 @@
   <title>Editor de cartas colecionáveis — M9</title>
   <script src="https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
   <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-  <script src="https://cdn.jsdelivr.net/gh/fr-pius/BMM@5c78b19e5d817598bfaf04c00cdfa1df106fd7dc/M9RendererLegacy.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/gh/fr-pius/BMM@dce2ed476cdcb05848cbb1c2a54c42ea2b01de3b/M9RendererLegacy.js" crossorigin="anonymous"></script>
   <style>
     :root {
       --cw: 6.3cm;
@@ -1039,7 +1039,14 @@
           const v = id === 'number' && /^\d{1,2}$/.test(raw.trim())
             ? raw.trim().padStart(2, '0')
             : raw;
-          el.textContent = v;
+          if (id === 'bottomText') {
+            const content = document.createElement('span');
+            content.className = 'bottom-text-content';
+            content.textContent = v;
+            el.replaceChildren(content);
+          } else {
+            el.textContent = v;
+          }
 
           const handle = document.createElement('span');
           handle.className = 'handle';
