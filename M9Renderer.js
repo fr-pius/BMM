@@ -146,7 +146,7 @@
       .bmm-render-description{font-size:2.65cqw}
       .bmm-render-brief{font-family:Georgia,'Times New Roman',serif;font-size:2.15cqw;font-style:italic;font-weight:500}
       .bmm-render-child{font-size:2.1cqw;font-weight:750}
-      .bmm-render-corner{font-size:2.4cqw;font-weight:750}
+      .bmm-render-corner{font-size:2.4cqw;font-weight:750;color:#fff8e8;text-shadow:0 0 1px #24182d,0 1px 3px #24182d,0 0 5px #24182d}
       .bmm-render-footer{font-size:2.15cqw;white-space:nowrap;text-transform:uppercase;text-align:right}
     `;
 
