@@ -1579,11 +1579,30 @@
 
         if (choice === null) return;
 
-        let name = choice;
-        if (/^\d+$/.test(choice)) name = names[Number(choice) - 1];
+        const entered = choice.trim();
+        let name = entered;
 
-        if (!all[name]) {
-          $('status').textContent = 'Arranjo não encontrado.';
+        // Aceita tanto o número isolado quanto a linha numerada exibida
+        // no prompt (por exemplo, "1. Arranjo"), além do nome digitado.
+        const numbered = entered.match(/^(\d+)\s*(?:[.)-]\s*(.*))?$/);
+        if (numbered) {
+          const index = Number(numbered[1]) - 1;
+          const listedName = numbered[2]?.trim();
+          if (listedName && Object.prototype.hasOwnProperty.call(all, listedName)) {
+            name = listedName;
+          } else {
+            name = names[index];
+          }
+        } else if (!Object.prototype.hasOwnProperty.call(all, name)) {
+          // Tolera diferenças de espaços e maiúsculas/minúsculas no nome.
+          name = names.find(savedName =>
+            savedName.trim().toLocaleLowerCase('pt-BR') ===
+            entered.toLocaleLowerCase('pt-BR')
+          );
+        }
+
+        if (!name || !Object.prototype.hasOwnProperty.call(all, name) || !all[name]) {
+          $('status').textContent = 'Arranjo não encontrado. Confira o número ou o nome informado.';
           return;
         }
 
