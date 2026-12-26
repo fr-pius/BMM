@@ -26,26 +26,18 @@
       'use strict';
       const DB_NAME = 'bmm-meus-decks-db';
       const STORE_NAME = 'decks';
-      const LAYOUT_STORE_NAME = 'layouts';
       const status = document.getElementById('status');
       let dbPromise = null;
 
       function openDb() {
         if (dbPromise) return dbPromise;
         dbPromise = new Promise((resolve, reject) => {
-          const request = indexedDB.open(DB_NAME, 2);
-          request.onupgradeneeded = event => {
-            // Não criar um banco vazio em outro contexto. Apenas atualizar o
-            // banco original já existente para acrescentar o armazenamento de arranjos.
-            if (event.oldVersion === 0) {
-              try { request.transaction.abort(); } catch (_) {}
-              reject(new Error('O banco original da BMM não foi encontrado neste contexto de armazenamento.'));
-              return;
-            }
-            const db = request.result;
-            if (!db.objectStoreNames.contains(LAYOUT_STORE_NAME)) {
-              db.createObjectStore(LAYOUT_STORE_NAME, { keyPath: 'name' });
-            }
+          const request = indexedDB.open(DB_NAME);
+          request.onupgradeneeded = () => {
+            // A ponte nunca deve criar um banco vazio em outro contexto de
+            // armazenamento. O banco original já existe quando há decks salvos.
+            try { request.transaction.abort(); } catch (_) {}
+            reject(new Error('O banco original de decks não foi encontrado neste contexto de armazenamento. Nenhum banco novo foi criado.'));
           };
           request.onsuccess = () => resolve(request.result);
           request.onerror = () => reject(request.error || new Error('Não foi possível abrir o banco de decks.'));
@@ -62,20 +54,13 @@
         return new Promise((resolve, reject) => {
           let tx;
           try {
-            const isLayout = action === 'layoutList' || action === 'layoutGetAll' || action === 'layoutPut';
-            const storeName = isLayout ? LAYOUT_STORE_NAME : STORE_NAME;
-            const write = action === 'put' || action === 'delete' || action === 'layoutPut';
-            tx = db.transaction(storeName, write ? 'readwrite' : 'readonly');
-            const store = tx.objectStore(storeName);
+            tx = db.transaction(STORE_NAME, action === 'put' || action === 'delete' ? 'readwrite' : 'readonly');
+            const store = tx.objectStore(STORE_NAME);
             let request;
-            if (action === 'getAll' || action === 'list' || action === 'layoutList' || action === 'layoutGetAll') request = store.getAll();
+            if (action === 'getAll' || action === 'list') request = store.getAll();
             else if (action === 'get') request = store.get(String(payload.name || ''));
             else if (action === 'put') request = store.put(payload.deck);
             else if (action === 'delete') request = store.delete(String(payload.name || ''));
-            else if (action === 'layoutPut') request = store.put({
-              name: String(payload.name || 'Arranjo padrão'),
-              layout: payload.layout
-            });
             else throw new Error('Operação de armazenamento não reconhecida.');
             let result = null;
             request.onsuccess = () => {
