@@ -1335,6 +1335,36 @@
         };
       }
 
+      // Arranjos guardam somente a geometria das caixas, nunca conteúdo ou imagens.
+      function getArrangement() {
+        const boxes = {};
+        document.querySelectorAll('.txt').forEach(el => {
+          const g = geometry(el);
+          boxes[el.id] = {
+            x: g.x, y: g.y, w: g.w, h: g.h, angle: g.angle || 0
+          };
+        });
+        return {
+          format: 'BMM-card-layout',
+          version: 6,
+          name: val('layoutName') || 'Arranjo padrão',
+          boxes
+        };
+      }
+
+      function applyArrangement(data) {
+        if (!data || data.format !== 'BMM-card-layout' ||
+            !data.boxes || typeof data.boxes !== 'object') {
+          throw Error('Este arquivo não contém um arranjo geométrico BMM válido.');
+        }
+        resetTextBoxGeometry();
+        applySavedTextBoxes(data.boxes, Number(data.version) || 1, null);
+        if (data.name) $('layoutName').value = data.name;
+        syncText();
+        choose(selected);
+        refreshCardView('');
+      }
+
       // Cards guardam conteúdo; a geometria pertence aos arranjos visuais.
       // Assim, mudanças no padrão do editor também valem para cards já existentes.
       function getDeckCard() {
@@ -1539,55 +1569,43 @@
 
       const storageKey = 'bmm-m10-layouts';
 
-      async function layoutTransaction(mode, callback) {
-        const db = await openDeckDb();
-        return new Promise((resolve, reject) => {
-          let tx;
-          try {
-            tx = db.transaction(layoutStoreName, mode);
-            const request = callback(tx.objectStore(layoutStoreName));
-            tx.oncomplete = () => { db.close(); resolve(request?.result); };
-            tx.onerror = () => { db.close(); reject(tx.error || new Error('Falha ao salvar os arranjos.')); };
-            tx.onabort = () => { db.close(); reject(tx.error || new Error('O salvamento do arranjo foi cancelado.')); };
-          } catch (error) {
-            db.close();
-            reject(error);
-          }
-        });
-      }
-
-      async function readSaved() {
-        if (embeddedM9) {
-          const records = await bridgeRequest('layoutList');
-          return Object.fromEntries((records || []).map(item => [item.name, item.layout]));
+      function normalizeArrangement(data, name) {
+        if (!data || data.format !== 'BMM-card-layout' ||
+            !data.boxes || typeof data.boxes !== 'object') return null;
+        const boxes = {};
+        for (const [id, geometryData] of Object.entries(data.boxes)) {
+          if (!geometryData || typeof geometryData !== 'object') continue;
+          const { x, y, w, h, angle } = geometryData;
+          if (![x, y, w, h].every(value => Number.isFinite(Number(value)))) continue;
+          boxes[id] = {
+            x: Number(x), y: Number(y), w: Number(w), h: Number(h),
+            angle: Number.isFinite(Number(angle)) ? Number(angle) : 0
+          };
         }
-        const records = await layoutTransaction('readonly', store => store.getAll());
-        const saved = Object.fromEntries((records || []).map(item => [item.name, item.layout]));
-        // Migra arranjos antigos do localStorage sem descartá-los antes da confirmação.
-        if (!Object.keys(saved).length) {
-          try {
-            const legacy = JSON.parse(localStorage.getItem(storageKey) || '{}');
-            for (const [name, layout] of Object.entries(legacy)) {
-              await saveLayoutRecord(name, layout);
-              saved[name] = layout;
-            }
-            if (Object.keys(saved).length) localStorage.removeItem(storageKey);
-          } catch (error) {
-            if (Object.keys(saved).length) throw error;
-          }
+        return {
+          format: 'BMM-card-layout',
+          version: Number(data.version) || 6,
+          name: data.name || name || 'Arranjo padrão',
+          boxes
+        };
+      }
+
+      function readSaved() {
+        const raw = localStorage.getItem(storageKey);
+        const parsed = raw ? JSON.parse(raw) : {};
+        const normalized = {};
+        for (const [name, data] of Object.entries(parsed)) {
+          normalized[name] = normalizeArrangement(data, name) || data;
         }
-        return saved;
+        return normalized;
       }
 
-      async function saveLayoutRecord(name, layout) {
-        if (embeddedM9) return bridgeRequest('layoutPut', { name, layout });
-        return layoutTransaction('readwrite', store => store.put({ name, layout }));
-      }
-
-      $('saveLayout').onclick = async () => {
+      $('saveLayout').onclick = () => {
         const name = val('layoutName') || 'Arranjo padrão';
         try {
-          await saveLayoutRecord(name, getLayout());
+          const all = readSaved();
+          all[name] = getArrangement();
+          localStorage.setItem(storageKey, JSON.stringify(all));
           $('status').textContent = 'Arranjo “' + name + '” salvo neste navegador.';
         } catch (error) {
           $('status').textContent = 'Não foi possível salvar o arranjo: ' +
@@ -1595,10 +1613,10 @@
         }
       };
 
-      $('loadLayout').onclick = async () => {
+      $('loadLayout').onclick = () => {
         let all;
         try {
-          all = await readSaved();
+          all = readSaved();
         } catch (error) {
           $('status').textContent = 'Não foi possível ler os arranjos salvos: ' +
             (error && error.message ? error.message : String(error));
@@ -1612,8 +1630,8 @@
         }
 
         const choice = prompt(
-          'Qual arranjo deseja carregar?\n\n' +
-          names.map((n, i) => (i + 1) + '. ' + n).join('\n'),
+          'Qual arranjo deseja carregar?\\n\\n' +
+          names.map((n, i) => (i + 1) + '. ' + n).join('\\n'),
           val('layoutName')
         );
 
@@ -1621,10 +1639,7 @@
 
         const entered = choice.trim();
         let name = entered;
-
-        // Aceita tanto o número isolado quanto a linha numerada exibida
-        // no prompt (por exemplo, "1. Arranjo"), além do nome digitado.
-        const numbered = entered.match(/^(\d+)\s*(?:[.)-]\s*(.*))?$/);
+        const numbered = entered.match(/^(\\d+)\\s*(?:[.)-]\\s*(.*))?$/);
         if (numbered) {
           const index = Number(numbered[1]) - 1;
           const listedName = numbered[2]?.trim();
@@ -1634,7 +1649,6 @@
             name = names[index];
           }
         } else if (!Object.prototype.hasOwnProperty.call(all, name)) {
-          // Tolera diferenças de espaços e maiúsculas/minúsculas no nome.
           name = names.find(savedName =>
             savedName.trim().toLocaleLowerCase('pt-BR') ===
             entered.toLocaleLowerCase('pt-BR')
@@ -1647,15 +1661,17 @@
         }
 
         try {
-          applyLayout(all[name]);
+          const arrangement = normalizeArrangement(all[name], name);
+          if (arrangement) applyArrangement(arrangement);
+          else applyLayout(all[name]); // Compatibilidade com JSONs antigos completos.
           $('status').textContent = 'Arranjo carregado: ' + name;
-        } catch (e) {
-          $('status').textContent = e.message;
+        } catch (error) {
+          $('status').textContent = error.message;
         }
       };
 
       $('exportLayout').onclick = () => {
-        const blob = new Blob([JSON.stringify(getLayout(), null, 2)], {
+        const blob = new Blob([JSON.stringify(getArrangement(), null, 2)], {
           type: 'application/json'
         });
         const url = URL.createObjectURL(blob);
@@ -1667,7 +1683,7 @@
         setTimeout(() => URL.revokeObjectURL(url), 1000);
       };
 
-      $('importLayout').onclick = () => $('jsonUpload').click();
+            $('importLayout').onclick = () => $('jsonUpload').click();
 
       $('jsonUpload').addEventListener('change', e => {
         const f = e.target.files && e.target.files[0];
@@ -1677,7 +1693,14 @@
         r.onload = () => {
           try {
             const data = JSON.parse(r.result);
-            applyLayout(data);
+            const arrangement = normalizeArrangement(data, f.name);
+            if (arrangement && Object.keys(data).every(key =>
+              ['format', 'version', 'name', 'boxes'].includes(key)
+            )) {
+              applyArrangement(arrangement);
+            } else {
+              applyLayout(data);
+            }
             $('status').textContent = 'Arranjo importado: ' + (data.name || f.name);
           } catch (err) {
             $('status').textContent = 'Não foi possível importar: ' + err.message;
@@ -1691,7 +1714,6 @@
       // baixo de tamanho do localStorage.
       const deckDbName = 'bmm-meus-decks-db';
       const deckStoreName = 'decks';
-      const layoutStoreName = 'layouts';
       // Dentro da Centralce, o IndexedDB pode ser particionado pelo navegador.
       // Uma janela auxiliar de primeiro nível acessa o banco original e atende
       // às operações do M9 por postMessage, sem copiar nem migrar os decks.
@@ -1754,14 +1776,11 @@
 
       function openDeckDb() {
         return new Promise((resolve, reject) => {
-          const request = indexedDB.open(deckDbName, 2);
+          const request = indexedDB.open(deckDbName, 1);
           request.onupgradeneeded = () => {
             const db = request.result;
             if (!db.objectStoreNames.contains(deckStoreName)) {
               db.createObjectStore(deckStoreName, { keyPath: 'name' });
-            }
-            if (!db.objectStoreNames.contains(layoutStoreName)) {
-              db.createObjectStore(layoutStoreName, { keyPath: 'name' });
             }
           };
           request.onsuccess = () => resolve(request.result);
