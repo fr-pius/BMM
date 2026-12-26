@@ -824,6 +824,7 @@
         for (const [id, position] of Object.entries(positions)) {
           defaults[id].x = position.x;
           defaults[id].y = position.y;
+          if (Number.isFinite(position.w)) defaults[id].w = position.w;
           if (apply) {
             const el = $(id);
             const current = geometry(el);
