@@ -1403,7 +1403,10 @@
       // realmente personalizadas continuam sendo preservadas.
       const LEGACY_BOX_DEFAULTS = {
         vBriefDescription: { x: 50, y: 93, w: 76, h: 4.5, angle: 0 },
-        vBottomText: { x: 50, y: 97.35, w: 84, h: 3.2, angle: 0 }
+        vBottomText: [
+          { x: 50, y: 97.35, w: 84, h: 3.2, angle: 0 },
+          { x: 69, y: 99, w: 66, h: 2.8, angle: 0 }
+        ]
       };
       function applySavedTextBoxes(boxes, layoutVersion = 1, savedDefaults = null) {
         if (!boxes || typeof boxes !== 'object') return;
@@ -1418,10 +1421,23 @@
           // Com snapshot, somente diferenças em relação ao padrão antigo são
           // tratadas como personalizações. Sem snapshot, aplica-se a tabela de
           // migração histórica conhecida, preservando ajustes fora dela.
-          const baseline = savedDefaults?.[el.id] || LEGACY_BOX_DEFAULTS[el.id] || null;
+          const savedBaseline = savedDefaults?.[el.id];
+          const legacyBaselines = savedBaseline ? [savedBaseline] :
+            (Array.isArray(LEGACY_BOX_DEFAULTS[el.id]) ? LEGACY_BOX_DEFAULTS[el.id] :
+              (LEGACY_BOX_DEFAULTS[el.id] ? [LEGACY_BOX_DEFAULTS[el.id]] : []));
           const geometryToApply = { ...defaults[el.id] };
-          if (baseline) {
-            ['x', 'y', 'w', 'h', 'angle'].forEach(key => {
+          const geometryKeys = ['x', 'y', 'w', 'h', 'angle'];
+          const matchesLegacyDefault = legacyBaselines.some(baseline =>
+            geometryKeys.every(key => {
+              const before = Number(baseline[key] ?? (key === 'angle' ? 0 : NaN));
+              const after = Number(savedGeometry[key] ?? (key === 'angle' ? 0 : NaN));
+              return Number.isFinite(after) && Number.isFinite(before) &&
+                Math.abs(after - before) <= 0.01;
+            })
+          );
+          if (legacyBaselines.length && !matchesLegacyDefault) {
+            const baseline = legacyBaselines[0];
+            geometryKeys.forEach(key => {
               const before = Number(baseline[key] ?? (key === 'angle' ? 0 : NaN));
               const after = Number(savedGeometry[key] ?? (key === 'angle' ? 0 : NaN));
               if (Number.isFinite(after) &&
@@ -1429,7 +1445,7 @@
                 geometryToApply[key] = after;
               }
             });
-          } else {
+          } else if (!legacyBaselines.length) {
             Object.assign(geometryToApply, {
               x: savedGeometry.x, y: savedGeometry.y,
               w: savedGeometry.w, h: savedGeometry.h,
