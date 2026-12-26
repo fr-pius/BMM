@@ -76,7 +76,7 @@
     const borderY=px(style.borderTopWidth)+px(style.borderBottomWidth);
     const boxWidth=Math.max(1,el.offsetWidth-borderX);
     const boxHeight=Math.max(1,el.offsetHeight-borderY);
-    const text=Array.from(el.childNodes).filter(n=>n.nodeType===Node.TEXT_NODE).map(n=>n.textContent).join('');
+    const text=rightAligned?(el.querySelector('.bottom-text-content')?.textContent||''):Array.from(el.childNodes).filter(n=>n.nodeType===Node.TEXT_NODE).map(n=>n.textContent).join('');
     const probe=document.createElement('div');
     Object.assign(probe.style,{
       position:'fixed',left:'-10000px',top:'0',width:boxWidth+'px',height:'auto',
@@ -100,14 +100,20 @@
     el.style.fontSize=(best*.97)+'px';
     el.style.padding=(card.clientWidth*.002)+'px '+(card.clientWidth*.0035)+'px';
     if(rightAligned){
-      // O item flexível anônimo posiciona o texto efetivamente à direita.
-      el.style.display='flex';
-      el.style.justifyContent='flex-end';
-      el.style.alignItems='center';
-      el.style.textAlign='right';
+      // O texto fica em um elemento próprio: o alinhamento não depende
+      // do posicionamento implícito de um nó de texto dentro de flex/grid.
+      const content=el.querySelector('.bottom-text-content');
+      el.style.display='block';
+      el.style.textAlign='left';
       el.style.whiteSpace='nowrap';
       el.style.textTransform='none';
       el.style.lineHeight='1.2';
+      if(content){
+        content.style.display='block';
+        content.style.width='100%';
+        content.style.textAlign='right';
+        content.style.whiteSpace='nowrap';
+      }
     }else{
       el.style.display='grid';el.style.placeItems='center';el.style.textAlign='center';
     }
