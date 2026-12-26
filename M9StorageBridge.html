@@ -50,20 +50,6 @@
       }
 
       async function execute(action, payload) {
-        // A ponte roda em primeiro nível e acessa o localStorage original da BMM.
-        if (action === 'getLayouts') {
-          const raw = localStorage.getItem('bmm-m10-layouts');
-          try { return JSON.parse(raw || '{}'); }
-          catch (_) { throw new Error('Os dados dos arranjos não puderam ser interpretados. Nenhum dado foi alterado.'); }
-        }
-        if (action === 'setLayouts') {
-          if (!payload.layouts || typeof payload.layouts !== 'object' || Array.isArray(payload.layouts)) {
-            throw new Error('Lista de arranjos inválida; nada foi gravado.');
-          }
-          localStorage.setItem('bmm-m10-layouts', JSON.stringify(payload.layouts));
-          return true;
-        }
-
         const db = await openDb();
         return new Promise((resolve, reject) => {
           let tx;
