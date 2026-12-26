@@ -76,7 +76,7 @@
     const borderY=px(style.borderTopWidth)+px(style.borderBottomWidth);
     const boxWidth=Math.max(1,el.offsetWidth-borderX);
     const boxHeight=Math.max(1,el.offsetHeight-borderY);
-    const text=Array.from(el.childNodes).filter(n=>n.nodeType===Node.TEXT_NODE).map(n=>n.textContent).join('');
+    const text=rightAligned?(el.querySelector('.bottom-text-content')?.textContent||''):Array.from(el.childNodes).filter(n=>n.nodeType===Node.TEXT_NODE).map(n=>n.textContent).join('');
     const probe=document.createElement('div');
     Object.assign(probe.style,{
       position:'fixed',left:'-10000px',top:'0',width:boxWidth+'px',height:'auto',
@@ -100,11 +100,19 @@
     el.style.fontSize=(best*.97)+'px';
     el.style.padding=(card.clientWidth*.002)+'px '+(card.clientWidth*.0035)+'px';
     if(rightAligned){
+      // Mesmo mecanismo validado no editor: o alinhamento atua sobre um span próprio.
+      const content=el.querySelector('.bottom-text-content');
       el.style.display='block';
-      el.style.textAlign='right';
+      el.style.textAlign='left';
       el.style.whiteSpace='nowrap';
       el.style.textTransform='none';
       el.style.lineHeight='1.2';
+      if(content){
+        content.style.display='block';
+        content.style.width='100%';
+        content.style.textAlign='right';
+        content.style.whiteSpace='nowrap';
+      }
     }else{
       el.style.display='grid';el.style.placeItems='center';el.style.textAlign='center';
     }
@@ -113,15 +121,27 @@
   // Padrão legado da faixa inferior antes da revisão visual de dezembro/2026.
   // Permite distinguir a antiga geometria padrão de uma posição personalizada.
   const LEGACY_BOX_DEFAULTS = {
-    vBottomText:{x:50,y:97.35,w:84,h:3.2,angle:0}
+    vBottomText:[
+      {x:50,y:97.35,w:84,h:3.2,angle:0},
+      {x:69,y:99,w:66,h:2.8,angle:0}
+    ]
   };
 
   function savedGeometryOverrides(id,saved,model) {
     if(!saved || typeof saved!=='object') return {};
-    const baseline=(model.boxDefaults&&model.boxDefaults[id])||LEGACY_BOX_DEFAULTS[id]||null;
-    if(!baseline) return saved;
+    const savedBaseline=model.boxDefaults&&model.boxDefaults[id];
+    const baselines=savedBaseline?[savedBaseline]:(LEGACY_BOX_DEFAULTS[id]||[]);
+    if(!baselines.length) return saved;
+    const keys=['x','y','w','h','angle'];
+    const matchesBaseline=baselines.some(baseline=>keys.every(key=>{
+      const value=Number(saved[key]);
+      const previous=Number(baseline[key]??(key==='angle'?0:NaN));
+      return Number.isFinite(value)&&Number.isFinite(previous)&&Math.abs(value-previous)<=.01;
+    }));
+    if(matchesBaseline) return {};
+    const baseline=baselines[0];
     const overrides={};
-    ['x','y','w','h','angle'].forEach(key=>{
+    keys.forEach(key=>{
       const value=Number(saved[key]);
       const previous=Number(baseline[key]??(key==='angle'?0:NaN));
       if(Number.isFinite(value)&&(!Number.isFinite(previous)||Math.abs(value-previous)>.01)){
@@ -163,7 +183,14 @@
     if(key==='date' && /^\\d{4}-\\d{2}-\\d{2}$/.test(String(value))) {
       const parts=String(value).split('-'); value=parts[2]+'/'+parts[1]+'/'+parts[0];
     }
-    el.textContent=String(value);
+    if(key==='bottomText'){
+      const content=document.createElement('span');
+      content.className='bottom-text-content';
+      content.textContent=String(value);
+      el.appendChild(content);
+    }else{
+      el.textContent=String(value);
+    }
     if(editor){
       const handle=document.createElement('span');
       handle.className='handle';
@@ -278,5 +305,5 @@
     return {card,ready};
   }
 
-  root.BMMCardRenderer={version:5,schemaVersion:4,defaults:DEFAULTS,clamp,frameProfile,geometry,applyGeometry,fitFontToBox,createEditorFields,createCard};
+  root.BMMCardRenderer={version:6,schemaVersion:4,defaults:DEFAULTS,clamp,frameProfile,geometry,applyGeometry,fitFontToBox,createEditorFields,createCard};
 })(typeof window!=='undefined'?window:this);
