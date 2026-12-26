@@ -1539,63 +1539,59 @@
 
       const storageKey = 'bmm-m10-layouts';
 
-      // Em iframe, localStorage pode ser particionado. A ponte acessa a chave
-      // original da BMM em contexto de primeiro nível, sem migrar os arranjos.
-      async function readSaved() {
-        const stored = embeddedM9
-          ? await bridgeRequest('getLayouts')
-          : localStorage.getItem(storageKey);
-        if (stored && typeof stored === 'object') return stored;
-        try { return JSON.parse(stored || '{}'); }
-        catch { return {}; }
-      }
-
-      async function writeSaved(all) {
-        if (embeddedM9) await bridgeRequest('setLayouts', { layouts: all });
-        else localStorage.setItem(storageKey, JSON.stringify(all));
-      }
-
-      $('saveLayout').onclick = async () => {
+      function readSaved() {
         try {
-          const all = await readSaved();
-          const name = val('layoutName') || 'Arranjo padrão';
-          all[name] = getLayout();
-          await writeSaved(all);
-          $('status').textContent = 'Arranjo “' + name + '” salvo no armazenamento original da BMM.';
-        } catch (error) {
-          $('status').textContent = 'Não foi possível salvar. Os arranjos anteriores foram preservados. ' +
-            (error?.message || 'Conecte ao armazenamento original e tente novamente.');
+          return JSON.parse(localStorage.getItem(storageKey) || '{}');
+        } catch {
+          return {};
+        }
+      }
+
+      $('saveLayout').onclick = () => {
+        const all = readSaved();
+        all[val('layoutName') || 'Arranjo padrão'] = getLayout();
+
+        try {
+          localStorage.setItem(storageKey, JSON.stringify(all));
+          $('status').textContent =
+            'Arranjo “' + (val('layoutName') || 'Arranjo padrão') +
+            '” salvo neste navegador.';
+        } catch {
+          $('status').textContent =
+            'O navegador não permitiu salvar localmente. Use Exportar JSON.';
         }
       };
 
-      $('loadLayout').onclick = async () => {
+      $('loadLayout').onclick = () => {
+        const all = readSaved();
+        const names = Object.keys(all);
+
+        if (!names.length) {
+          $('status').textContent = 'Não há arranjos salvos neste navegador.';
+          return;
+        }
+
+        const choice = prompt(
+          'Qual arranjo deseja carregar?\n\n' +
+          names.map((n, i) => (i + 1) + '. ' + n).join('\n'),
+          val('layoutName')
+        );
+
+        if (choice === null) return;
+
+        let name = choice;
+        if (/^\d+$/.test(choice)) name = names[Number(choice) - 1];
+
+        if (!all[name]) {
+          $('status').textContent = 'Arranjo não encontrado.';
+          return;
+        }
+
         try {
-          const all = await readSaved();
-          const names = Object.keys(all);
-          if (!names.length) {
-            $('status').textContent = 'Não há arranjos salvos no armazenamento original da BMM.';
-            return;
-          }
-
-          const choice = prompt(
-            'Qual arranjo deseja carregar?\\n\\n' +
-            names.map((n, i) => (i + 1) + '. ' + n).join('\\n'),
-            val('layoutName')
-          );
-          if (choice === null) return;
-
-          let name = choice;
-          if (/^\\d+$/.test(choice)) name = names[Number(choice) - 1];
-          if (!all[name]) {
-            $('status').textContent = 'Arranjo não encontrado.';
-            return;
-          }
-
           applyLayout(all[name]);
           $('status').textContent = 'Arranjo carregado: ' + name;
-        } catch (error) {
-          $('status').textContent = 'Não foi possível acessar os arranjos salvos. ' +
-            (error?.message || 'Conecte ao armazenamento original e tente novamente.');
+        } catch (e) {
+          $('status').textContent = e.message;
         }
       };
 
