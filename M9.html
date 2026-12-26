@@ -6,7 +6,7 @@
   <title>Editor de cartas colecionáveis — M9</title>
   <script src="https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
   <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-  <script src="https://cdn.jsdelivr.net/gh/fr-pius/BMM@06ba85a97a1c373470c23535540f2ab75ef7a73f/M9RendererLegacy.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/gh/fr-pius/BMM@5c78b19e5d817598bfaf04c00cdfa1df106fd7dc/M9RendererLegacy.js" crossorigin="anonymous"></script>
   <style>
     :root {
       --cw: 6.3cm;
@@ -804,8 +804,8 @@
         vBriefDescription: { x: 50, y: 93, w: 70, h: 4.5, align: 'center' },
         vDate: { x: 84.7, y: 7.9, w: 22, h: 5, angle: 0, align: 'center' },
         vChild: { x: 50, y: 5.8, w: 52, h: 3.5, angle: 0, align: 'center' },
-        vCornerLeft: { x: 10.5, y: 92.5, w: 15.5, h: 3.6, angle: 45, align: 'center' },
-        vCornerRight: { x: 89.5, y: 92.5, w: 15.5, h: 3.6, angle: -45, align: 'center' },
+        vCornerLeft: { x: 10.5, y: 92.5, w: 15.5, h: 3.2, angle: 45, align: 'center' },
+        vCornerRight: { x: 89.5, y: 92.5, w: 15.5, h: 3.2, angle: -45, align: 'center' },
         vBottomText: { x: 49, y: 99, w: 66, h: 2.8, angle: 0, align: 'right' }
       };
 
@@ -1127,7 +1127,7 @@
         if (on) {
           const g = geometry(selected);
           $('boxW').value = isCornerBox ? '15.5' : g.w.toFixed(1);
-          $('boxH').value = isCornerBox ? '3.6' : g.h.toFixed(1);
+          $('boxH').value = isCornerBox ? '3.2' : g.h.toFixed(1);
           $('boxAngle').value = g.angle.toFixed(1);
           const positions = hasReferenceLine ? centerPositions(selected.id, g.x, g.y) : null;
           $('boxCenter').value = positions ? positions.diagonal.toFixed(1) : '';
