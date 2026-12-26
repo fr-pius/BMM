@@ -1418,15 +1418,20 @@
           const savedGeometry = normalizeSavedGeometry(saved);
           if (!savedGeometry) return;
 
-          // Com snapshot, somente diferenças em relação ao padrão antigo são
-          // tratadas como personalizações. Sem snapshot, aplica-se a tabela de
-          // migração histórica conhecida, preservando ajustes fora dela.
+          // Esta combinação foi introduzida por uma tentativa anterior e
+          // ultrapassa a borda direita (69 + 66/2 = 102%). Ela não é uma
+          // personalização: é um padrão defeituoso conhecido, mesmo em arranjos
+          // que tenham snapshot de outra versão.
+          const geometryKeys = ['x', 'y', 'w', 'h', 'angle'];
+          const misplacedFooter = el.id === 'vBottomText' &&
+            [69, 99, 66, 2.8, 0].every((value, index) =>
+              Math.abs(Number(savedGeometry[geometryKeys[index]]) - value) <= 0.01
+            );
           const savedBaseline = savedDefaults?.[el.id];
           const legacyBaselines = savedBaseline ? [savedBaseline] :
             (Array.isArray(LEGACY_BOX_DEFAULTS[el.id]) ? LEGACY_BOX_DEFAULTS[el.id] :
               (LEGACY_BOX_DEFAULTS[el.id] ? [LEGACY_BOX_DEFAULTS[el.id]] : []));
           const geometryToApply = { ...defaults[el.id] };
-          const geometryKeys = ['x', 'y', 'w', 'h', 'angle'];
           const matchesLegacyDefault = legacyBaselines.some(baseline =>
             geometryKeys.every(key => {
               const before = Number(baseline[key] ?? (key === 'angle' ? 0 : NaN));
@@ -1435,7 +1440,7 @@
                 Math.abs(after - before) <= 0.01;
             })
           );
-          if (legacyBaselines.length && !matchesLegacyDefault) {
+          if (!misplacedFooter && legacyBaselines.length && !matchesLegacyDefault) {
             const baseline = legacyBaselines[0];
             geometryKeys.forEach(key => {
               const before = Number(baseline[key] ?? (key === 'angle' ? 0 : NaN));
@@ -1445,7 +1450,7 @@
                 geometryToApply[key] = after;
               }
             });
-          } else if (!legacyBaselines.length) {
+          } else if (!misplacedFooter && !legacyBaselines.length) {
             Object.assign(geometryToApply, {
               x: savedGeometry.x, y: savedGeometry.y,
               w: savedGeometry.w, h: savedGeometry.h,
