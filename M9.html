@@ -1155,7 +1155,7 @@
 
         const isCornerBox = hasReferenceLine;
         const w = isCornerBox ? 15.5 : Number(widthValue);
-        const h = isCornerBox ? 3.6 : Number(heightValue);
+        const h = isCornerBox ? 3.2 : Number(heightValue);
         const angle = Number(angleValue);
         const center = hasReferenceLine ? Number(centerValue) : null;
         const centerPerp = hasReferenceLine ? Number(centerPerpValue) : null;
@@ -1164,7 +1164,7 @@
 
         const g = geometry(selected);
         g.w = isCornerBox ? 15.5 : clamp(w, 2, 100);
-        g.h = isCornerBox ? 3.6 : clamp(h, 1, 100);
+        g.h = isCornerBox ? 3.2 : clamp(h, 1, 100);
         g.angle = clamp(angle, -90, 90);
         if (hasReferenceLine) {
           const point = centerCoordinates(
