@@ -1630,8 +1630,8 @@
         }
 
         const choice = prompt(
-          'Qual arranjo deseja carregar?\\n\\n' +
-          names.map((n, i) => (i + 1) + '. ' + n).join('\\n'),
+          'Qual arranjo deseja carregar?\n\n' +
+          names.map((n, i) => (i + 1) + '. ' + n).join('\n'),
           val('layoutName')
         );
 
@@ -1639,7 +1639,7 @@
 
         const entered = choice.trim();
         let name = entered;
-        const numbered = entered.match(/^(\\d+)\\s*(?:[.)-]\\s*(.*))?$/);
+        const numbered = entered.match(/^(\d+)\s*(?:[.)-]\s*(.*))?$/);
         if (numbered) {
           const index = Number(numbered[1]) - 1;
           const listedName = numbered[2]?.trim();
