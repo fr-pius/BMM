@@ -163,11 +163,11 @@
       .bmm-render-number{font-size:4cqw;font-weight:800}
       .bmm-render-date{font-size:2.6cqw;font-weight:750}
       .bmm-render-title{font-size:4cqw;font-weight:800}
-      .bmm-render-description{font-size:2.65cqw;color:#fffdf5;text-shadow:0 1px 2px #160f20,0 0 4px #160f20}
-      .bmm-render-brief{font-family:Georgia,'Times New Roman',serif;font-size:2.15cqw;font-style:italic;font-weight:600;color:#fffdf5;text-shadow:0 1px 2px #160f20,0 0 4px #160f20}
+      .bmm-render-description{font-size:2.65cqw;font-weight:700;color:#ffffff;text-shadow:0 1px 2px #08050d,0 0 3px #08050d,0 0 6px #08050d,0 1px 9px #08050d}
+      .bmm-render-brief{font-family:Georgia,'Times New Roman',serif;font-size:2.15cqw;font-style:italic;font-weight:700;color:#ffffff;text-shadow:0 1px 2px #08050d,0 0 3px #08050d,0 0 6px #08050d,0 1px 9px #08050d}
       .bmm-render-child{font-size:2.1cqw;font-weight:750}
       .bmm-render-corner{font-size:2.4cqw;font-weight:750;color:#fff8e8;text-shadow:0 0 1px #24182d,0 1px 3px #24182d,0 0 5px #24182d}
-      .bmm-render-footer{font-size:2.15cqw;white-space:nowrap;text-transform:uppercase;text-align:right;color:#fffdf5;font-weight:600;text-shadow:0 1px 2px #160f20,0 0 4px #160f20}
+      .bmm-render-footer{font-size:2.15cqw;white-space:nowrap;text-transform:uppercase;text-align:right;color:#ffffff;font-weight:700;text-shadow:0 1px 2px #08050d,0 0 3px #08050d,0 0 6px #08050d,0 1px 9px #08050d}
     `;
 
   function createFieldElement(spec,data,editor) {
